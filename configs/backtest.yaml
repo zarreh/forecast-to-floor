@@ -1,0 +1,20 @@
+backtest:
+  # Forecast window length in days: the Kaggle test period is 61 days.
+  horizon_days: 61
+  # A warehouse is scored at an origin only once it has this many days of history.
+  min_history_days: 90
+  # Each origin is the last observed date ("cutoff"); the window is the following 61 days.
+  # Tuning origins are used for model development, feature work and hyper-parameter search.
+  tuning_origins:
+    - 2022-03-15   # spring 2022 (Easter 15-18 Apr)
+    - 2022-05-15
+    - 2022-09-15
+    - 2022-11-15   # Christmas 2022
+    - 2023-05-15
+    - 2023-07-15
+    - 2023-09-15
+  # Confirm origins are scored only to confirm the final choice, never to select it.
+  confirm_origins:
+    - 2023-03-15   # spring 2023 (Easter 7-10 Apr), same season as the test window
+    - 2023-11-15   # Christmas 2023
+    - 2024-01-14   # most recent 61 days of train (ends 2024-03-15)

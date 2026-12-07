@@ -41,3 +41,5 @@ nav:
       - Exploratory analysis: data/eda.md
       - Leakage rules: data/leakage.md
       - Database: data/database.md
+  - Forecast:
+      - Evaluation design: forecast/evaluation.md
