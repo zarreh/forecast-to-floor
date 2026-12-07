@@ -77,7 +77,7 @@ export function BarsChart({
               </>
             )}
             <Tooltip
-              cursor={{ fill: "var(--muted)", opacity: 0.6 }}
+              cursor={{ fill: "var(--subtle)", opacity: 0.8 }}
               content={(p) => (
                 <ChartTooltip
                   active={p.active}
@@ -107,7 +107,7 @@ export function BarsChart({
               >
                 {barColor && data.map((row, i) => <Cell key={i} fill={barColor(row)} />)}
                 {s.errorKey && (
-                  <ErrorBar dataKey={s.errorKey} width={4} strokeWidth={1.25} stroke="var(--muted-foreground)" direction={horizontal ? "x" : "y"} />
+                  <ErrorBar dataKey={s.errorKey} width={4} strokeWidth={1.25} stroke="var(--muted)" direction={horizontal ? "x" : "y"} />
                 )}
               </Bar>
             ))}

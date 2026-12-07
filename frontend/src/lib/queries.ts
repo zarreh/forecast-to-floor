@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { api, type Breakdown, type Split } from "./api";
+import { api, type Breakdown, type HolidayRow, type Split } from "./api";
 import { useApi } from "./useApi";
 
 export const FORECAST_ORIGIN = "2024-03-15";
@@ -17,6 +17,13 @@ export const useForecast = (warehouse?: string) => useApi(`forecast:${warehouse 
 
 export const useActuals = (warehouse?: string, start?: string, end?: string) =>
   useApi(`actuals:${warehouse ?? "*"}:${start ?? ""}:${end ?? ""}`, () => api.actuals({ warehouse, start, end }));
+
+/** Holiday dates for dated charts; empty until they arrive (or if the read fails), so a chart never waits on them. */
+export function useHolidays(warehouse?: string, start?: string, end?: string, enabled = true): readonly HolidayRow[] {
+  const q = useApi(enabled ? `holidays:${warehouse ?? "*"}:${start ?? ""}:${end ?? ""}` : null, () => api.holidays({ warehouse, start, end }));
+  return q.data ?? NO_HOLIDAYS;
+}
+const NO_HOLIDAYS: readonly HolidayRow[] = [];
 
 export const useCompare = (setups: readonly string[], breakdown: Breakdown, split: Split) =>
   useApi(setups.length ? `compare:${split}:${breakdown}:${setups.join(",")}` : null, () => api.compare(setups, breakdown, split));

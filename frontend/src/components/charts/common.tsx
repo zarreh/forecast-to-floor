@@ -4,13 +4,14 @@ import { cn } from "@/lib/utils";
 
 /** Shared Recharts styling: axis ticks, grid and margins read the theme's CSS variables. */
 export const AXIS = {
-  stroke: "var(--chart-grid)",
-  tick: { fill: "var(--chart-axis)", fontSize: 11 },
+  stroke: "var(--line)",
+  tick: { fill: "var(--chart-axis)", fontSize: 11, style: { fontVariantNumeric: "tabular-nums" } },
   tickLine: false,
-  axisLine: false,
+  axisLine: { stroke: "var(--line)", strokeWidth: 1 },
 } as const;
 
-export const GRID = { stroke: "var(--chart-grid)", strokeDasharray: "3 3", vertical: false } as const;
+/** A very light horizontal grid only. */
+export const GRID = { stroke: "var(--chart-grid)", vertical: false } as const;
 
 export const MARGIN = { top: 8, right: 12, bottom: 0, left: 0 } as const;
 
@@ -43,14 +44,14 @@ export function ChartTooltip({
   if (!active || !payload?.length) return null;
   const rows = payload.filter((p) => p.value !== null && p.value !== undefined && !["__band", "__h"].includes(String(p.dataKey ?? "")));
   return (
-    <div className="bg-popover/95 shadow-pop min-w-40 rounded-lg border px-3 py-2 text-[12px] backdrop-blur-sm">
-      <div className="mb-1.5 font-medium">{labelFormatter ? labelFormatter(label, payload) : String(label ?? "")}</div>
+    <div className="bg-popover text-popover-foreground shadow-pop min-w-44 rounded-lg border px-3 py-2 text-xs">
+      <div className="mb-1.5 max-w-72 leading-snug font-medium">{labelFormatter ? labelFormatter(label, payload) : String(label ?? "")}</div>
       <div className="space-y-1">
         {rows.map((p, i) => {
           const name = String(p.name ?? p.dataKey ?? "");
           return (
             <div key={`${name}-${i}`} className="flex items-center gap-2">
-              <span className="size-2 shrink-0 rounded-sm" style={{ background: p.color ?? p.stroke ?? p.fill }} />
+              <span className="size-2 shrink-0 rounded-full" style={{ background: p.color ?? p.stroke ?? p.fill }} />
               <span className="text-muted-foreground min-w-0 flex-1 truncate">{name}</span>
               <span className="ms-3 font-medium tabular-nums">
                 {valueFormatter ? valueFormatter(p.value, name, p) : String(p.value)}
@@ -73,7 +74,7 @@ export interface LegendItem {
 /** A compact HTML legend (more controllable than Recharts' own). */
 export function Legend({ items, className }: { items: readonly LegendItem[]; className?: string }) {
   return (
-    <ul className={cn("text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px]", className)}>
+    <ul className={cn("text-muted-foreground flex flex-wrap items-center justify-start gap-x-4 gap-y-1.5 text-xs", className)}>
       {items.map((it, i) => (
         <li key={i} className="inline-flex items-center gap-1.5">
           <Swatch color={it.color} kind={it.kind ?? "square"} />

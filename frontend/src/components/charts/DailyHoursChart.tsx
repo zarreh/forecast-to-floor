@@ -1,7 +1,10 @@
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import type { Holiday } from "@/lib/holidays";
+import { COST_COLOR } from "@/lib/palette";
 import { compact, date as fmtDate, hours, weekday } from "@/lib/format";
 
+import { holidayMarkers } from "./holidayLines";
 import { AXIS, ChartTooltip, GRID, Legend, MARGIN, type TooltipItem } from "./common";
 
 export interface DailyHours {
@@ -14,20 +17,22 @@ export interface DailyHours {
 }
 
 const STACK = [
-  { key: "rostered", label: "Rostered (permanent)", color: "var(--cost-roster)" },
-  { key: "overtime", label: "Overtime", color: "var(--cost-overtime)" },
-  { key: "temp", label: "Temps", color: "var(--cost-temp)" },
-  { key: "unmet", label: "Unmet", color: "var(--cost-unmet)" },
+  { key: "rostered", label: "Rostered (permanent)", color: COST_COLOR.roster },
+  { key: "overtime", label: "Overtime", color: COST_COLOR.overtime },
+  { key: "temp", label: "Temps", color: COST_COLOR.temp },
+  { key: "unmet", label: "Unmet", color: COST_COLOR.unmet },
 ] as const;
 
 /** How each day's required hours are covered: stacked sources against the required line. */
-export function DailyHoursChart({ data, height = 300 }: { data: readonly DailyHours[]; height?: number }) {
+export function DailyHoursChart({ data, height = 300, holidays }: { data: readonly DailyHours[]; height?: number; holidays?: readonly Holiday[] }) {
+  const marks = holidayMarkers(holidays, data.map((d) => d.date));
   return (
     <div className="space-y-3">
       <Legend
         items={[
           ...STACK.map((s) => ({ label: s.label, color: s.color })),
           { label: "Required", color: "var(--chart-actual)", kind: "line" as const },
+          ...(marks.count ? [{ label: "Holiday", color: "var(--chart-3)", kind: "dashed" as const }] : []),
         ]}
       />
       <div style={{ height }}>
@@ -37,17 +42,18 @@ export function DailyHoursChart({ data, height = 300 }: { data: readonly DailyHo
             <XAxis dataKey="date" {...AXIS} minTickGap={24} tickFormatter={(v: string) => fmtDate(v, "short")} />
             <YAxis {...AXIS} width={48} tickFormatter={(v: number) => compact(v)} />
             <Tooltip
-              cursor={{ fill: "var(--muted)", opacity: 0.6 }}
+              cursor={{ fill: "var(--subtle)", opacity: 0.8 }}
               content={(p) => (
                 <ChartTooltip
                   active={p.active}
                   payload={p.payload as readonly TooltipItem[] | undefined}
                   label={p.label}
-                  labelFormatter={(l) => `${weekday(String(l))} ${fmtDate(String(l))}`}
+                  labelFormatter={(l) => marks.labelFormatter(`${weekday(String(l))} ${fmtDate(String(l))}`, l)}
                   valueFormatter={(v) => (typeof v === "number" ? hours(v) : String(v))}
                 />
               )}
             />
+            {marks.lines}
             {STACK.map((s, i) => (
               <Bar
                 key={s.key}

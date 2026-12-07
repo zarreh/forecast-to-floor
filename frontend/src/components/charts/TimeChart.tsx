@@ -11,7 +11,9 @@ import {
 } from "recharts";
 
 import { compact, date as fmtDate, int, weekday } from "@/lib/format";
+import type { Holiday } from "@/lib/holidays";
 
+import { holidayMarkers } from "./holidayLines";
 import { AXIS, ChartTooltip, GRID, Legend, type LegendItem, MARGIN, type TooltipItem } from "./common";
 
 export interface TimeSeries {
@@ -24,15 +26,14 @@ export interface TimeSeries {
 
 export type TimeRow = Record<string, string | number | boolean | null | undefined>;
 
-/** Lines over dates, with an optional shaded band (e.g. p10–p90), a vertical marker and holiday dots. */
+/** Lines over dates, with an optional shaded band (e.g. p10–p90), a vertical marker and dashed holiday lines. */
 export function TimeChart({
   data: input,
   x = "date",
   series,
   band,
   marker,
-  holidayKey,
-  holidayY,
+  holidays,
   height = 300,
   valueFormatter = int,
   showLegend = true,
@@ -43,9 +44,8 @@ export function TimeChart({
   series: readonly TimeSeries[];
   band?: { lo: string; hi: string; label: string; color?: string };
   marker?: { x: string; label: string };
-  holidayKey?: string;
-  /** Which series a holiday dot sits on. */
-  holidayY?: string;
+  /** Holidays to mark with a dashed line; their names go in the tooltip, not on the chart. */
+  holidays?: readonly Holiday[];
   height?: number;
   valueFormatter?: (v: number) => string;
   showLegend?: boolean;
@@ -53,22 +53,16 @@ export function TimeChart({
 }) {
   const data = input as readonly TimeRow[];
   const rows = data.map((r) => {
-    const out: Record<string, unknown> = { ...r };
-    if (band) {
-      const lo = r[band.lo];
-      const hi = r[band.hi];
-      out.__band = typeof lo === "number" && typeof hi === "number" ? [lo, hi] : null;
-    }
-    if (holidayKey && holidayY && r[holidayKey] && typeof r[holidayY] === "number") {
-      out.__h = r[holidayY];
-    }
-    return out;
+    if (!band) return r;
+    const lo = r[band.lo];
+    const hi = r[band.hi];
+    return { ...r, __band: typeof lo === "number" && typeof hi === "number" ? [lo, hi] : null };
   });
-  const nHolidays = rows.filter((r) => r.__h !== undefined).length;
+  const marks = holidayMarkers(holidays, data.map((r) => String(r[x])), weekly ? 7 : 1);
 
   const legend: LegendItem[] = series.map((s) => ({ label: s.label, color: s.color, kind: s.dashed ? "dashed" : "line" }));
   if (band) legend.push({ label: band.label, color: band.color ?? "var(--chart-band)", kind: "area" });
-  if (nHolidays) legend.push({ label: "Holiday", color: "var(--chart-holiday)", kind: "dot" });
+  if (marks.count) legend.push({ label: "Holiday", color: "var(--chart-3)", kind: "dashed" });
 
   return (
     <div className="space-y-3">
@@ -94,14 +88,7 @@ export function TimeChart({
                   label={p.label}
                   labelFormatter={(l) => {
                     const d = String(l);
-                    const row = data.find((r) => r[x] === d);
-                    const hol = holidayKey && row?.[holidayKey];
-                    return (
-                      <span>
-                        {weekly ? `Week of ${fmtDate(d)}` : `${weekday(d)} ${fmtDate(d)}`}
-                        {hol ? <span className="text-[var(--chart-holiday)]"> · {String(hol)}</span> : null}
-                      </span>
-                    );
+                    return marks.labelFormatter(weekly ? `Week of ${fmtDate(d)}` : `${weekday(d)} ${fmtDate(d)}`, d);
                   }}
                   valueFormatter={(v) => (typeof v === "number" ? valueFormatter(v) : String(v))}
                   footer={(payload) => {
@@ -133,11 +120,12 @@ export function TimeChart({
             {marker && (
               <ReferenceLine
                 x={marker.x}
-                stroke="var(--muted-foreground)"
-                strokeDasharray="4 4"
-                label={{ value: marker.label, position: "insideTopRight", fill: "var(--muted-foreground)", fontSize: 11 }}
+                stroke="var(--muted)"
+                strokeDasharray="6 4"
+                label={{ value: marker.label, position: "insideTopRight", fill: "var(--muted)", fontSize: 11 }}
               />
             )}
+            {marks.lines}
             {series.map((s) => (
               <Line
                 key={s.key}
@@ -152,23 +140,6 @@ export function TimeChart({
                 connectNulls={false}
               />
             ))}
-            {nHolidays > 0 && (
-              <Line
-                dataKey="__h"
-                name="Holiday"
-                stroke="none"
-                legendType="none"
-                isAnimationActive={false}
-                activeDot={false}
-                dot={(props: { cx?: number; cy?: number; value?: unknown; index?: number }) =>
-                  typeof props.value === "number" ? (
-                    <circle key={props.index} cx={props.cx} cy={props.cy} r={3.5} fill="var(--chart-holiday)" stroke="var(--card)" strokeWidth={1.5} />
-                  ) : (
-                    <g key={props.index} />
-                  )
-                }
-              />
-            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

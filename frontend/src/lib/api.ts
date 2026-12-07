@@ -25,6 +25,11 @@ export interface ActualRow {
   shops_closed: boolean;
 }
 
+export interface HolidayRow {
+  date: string;
+  name: string;
+}
+
 export interface ForecastRow {
   warehouse: string;
   date: string;
@@ -260,6 +265,7 @@ export const api = {
   overview: () => get<Overview>("/api/overview"),
   warehouses: () => get<Warehouse[]>("/api/warehouses"),
   actuals: (p: { warehouse?: string; start?: string; end?: string } = {}) => get<ActualRow[]>("/api/actuals", p),
+  holidays: (p: { warehouse?: string; start?: string; end?: string } = {}) => get<HolidayRow[]>("/api/holidays", p),
   forecast: (warehouse?: string) => get<ForecastRow[]>("/api/forecast", { warehouse }),
   leaderboard: (p: { split: Split; best_per_model_type?: boolean; model_type?: string; round?: string; limit?: number }) =>
     get<LeaderboardRow[]>("/api/leaderboard", p),
