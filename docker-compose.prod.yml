@@ -1,0 +1,40 @@
+# Production stack for the VPS: Postgres + the app (API, agent, dashboard).
+# The app listens on 127.0.0.1 only; nginx terminates TLS in front of it (deploy/nginx-f2f.conf).
+#   docker compose -f docker-compose.prod.yml --env-file deploy/prod.env up -d --build
+name: forecast-to-floor-prod
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: f2f
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: f2f
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U f2f -d f2f"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    image: forecast-to-floor:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      F2F_DATABASE_URL: postgresql+psycopg://f2f:${POSTGRES_PASSWORD}@db:5432/f2f
+      F2F_LLM_PROVIDER: ${F2F_LLM_PROVIDER:-openai}
+      F2F_LLM_MODEL: ${F2F_LLM_MODEL:-gpt-4.1-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      F2F_TRUST_PROXY_HEADERS: "true"
+      F2F_AGENT_DAILY_BUDGET: ${F2F_AGENT_DAILY_BUDGET:-800}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8095}:8000"
+
+volumes:
+  pgdata:

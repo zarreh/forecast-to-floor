@@ -33,3 +33,4 @@ site/
 # Frontend
 node_modules/
 frontend/dist/
+deploy/prod.env

@@ -29,6 +29,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     s = get_settings()
     app.state.engine = get_engine()
+    with app.state.engine.begin() as conn:
+        conn.exec_driver_sql("CREATE SCHEMA IF NOT EXISTS app")
     pool = AsyncConnectionPool(
         _psycopg_url(s.database_url),
         max_size=10,
