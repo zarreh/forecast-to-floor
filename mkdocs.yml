@@ -50,5 +50,6 @@ nav:
       - Evaluation design: forecast/evaluation.md
       - Features: forecast/features.md
       - Uncertainty: forecast/uncertainty.md
+      - Experiments & results: forecast/experiments.md
   - Staffing: optim/staffing.md
   - AI analyst: agent/index.md

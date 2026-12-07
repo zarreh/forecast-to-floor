@@ -90,3 +90,38 @@ test period with bounded overrides and compares the result with the baseline pla
 | Temp capacity multiplier | 0–3 |
 
 The bounds keep the public demo fast and the answers meaningful.
+
+## Results
+
+Plans use the final forecast ensemble. Each study plans the 61 days after its origin;
+deterministic and stochastic rosters are then priced against 200 out-of-sample scenarios and,
+for backtest windows, against the actual orders. Reproduce with `f2f optim study`.
+
+| Study | Headcount (det → stoch) | VSS out of sample | Stochastic vs deterministic on **actual** orders |
+| --- | --- | ---: | ---: |
+| Test period (2024-03-16 → 05-15) | 1,543 → 1,487 | €17k (0.3%) | n/a (actuals hidden) |
+| Backtest 2023-03-15 | 1,255 → 1,211 | €9k (0.2%) | −€32k (stochastic 0.7% more expensive) |
+| Backtest 2023-11-15 | 1,528 → 1,486 | €11k (0.2%) | −€16k (0.3% more expensive) |
+| Backtest 2024-01-14 | 1,625 → 1,588 | €17k (0.3%) | **+€52k (0.9% cheaper)** |
+
+The stochastic plan runs a leaner permanent roster and leans on overtime and temps when demand
+comes in high. Its expected cost is consistently lower, but **only by 0.2–0.3%**, and on real
+demand it won once and lost twice, depending on which way demand surprised. The deterministic
+plan stays competitive because recourse is cheap and plentiful here.
+
+### When does planning for uncertainty pay?
+
+Shrinking the recourse options (test period, 100 evaluation scenarios;
+`scripts/vss_sensitivity.py`):
+
+| Flexibility | Headcount (det → stoch) | Det. cost | Stoch. cost | VSS |
+| --- | --- | ---: | ---: | ---: |
+| Base case (2 h overtime, full temp pool) | 1,543 → 1,487 | €5.90M | €5.89M | €10k (0.2%) |
+| 1 h overtime per shift | 1,544 → 1,512 | €5.93M | €5.93M | €6k (0.1%) |
+| 1 h overtime, half the temp pool | 1,546 → 1,531 | €5.98M | €5.97M | €7k (0.1%) |
+| **No overtime, half the temp pool** | 1,560 → **1,599** | €6.21M | €6.18M | **€30k (0.5%)** |
+
+With flexible recourse, the stochastic roster is *leaner* than the deterministic one. Once
+overtime is gone, it flips to *more* permanent staff than the point-forecast plan, a hedge the
+deterministic model can't make, and its value more than doubles. The value of a probabilistic
+forecast depends on how much the operation can still adjust on the day.

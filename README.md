@@ -17,7 +17,17 @@ The project has three parts:
 3. **Explain:** a LangGraph agent and a React dashboard to explore forecasts, model comparisons
    and staffing what-ifs.
 
-> Status: work in progress. Phase 0 (foundations) is underway.
+## Results at a glance
+
+| | |
+| --- | --- |
+| **Final model** | Equal-weight ensemble of tuned LightGBM, tuned XGBoost and a Temporal Fusion Transformer |
+| **Backtest WMAPE** | 5.30% on 7 tuning origins · **4.71% ± 0.34 on 3 held-back confirm origins** (bias −0.1%) |
+| **Beat** | Default LightGBM 4.73% ± 1.08 · TFT 6.07% · AutoARIMA 5.97% · Prophet 7.00% (confirm) |
+| **Staffing** | Two-stage stochastic MILP: 0.2–0.3% cheaper out of sample than planning on the point forecast; the gain grows as overtime and temp flexibility shrink |
+| **AI analyst** | 12 typed tools, scope guard, call limits, guarded read-only SQL, Postgres threads, AG-UI streaming |
+
+Details: `docs/forecast/experiments.md` and `docs/optim/staffing.md` (or `make docs`).
 
 ## Quick start
 
@@ -32,6 +42,26 @@ make db        # Alembic migrations + load raw/core schemas
 make docs      # documentation site at http://localhost:8001
 ```
 
+Reproduce the forecasting and staffing results:
+
+```bash
+uv run f2f forecast backtest configs/experiments/r1_families.yaml        # and r2*, r3* rounds
+uv run f2f forecast tune lightgbm --trials 50                             # Optuna, tuning origins
+uv run f2f forecast ensemble ens_gbm_tft_mean --method mean \
+    --member r3_tuned_lightgbm:lightgbm_tuned --member r3_tuned_xgboost:xgboost_tuned \
+    --member r1_families:tft
+uv run f2f forecast final r4_ensembles:ens_gbm_tft_mean                   # test-period forecast
+uv run f2f optim params && uv run f2f optim study --name test_period     # staffing plans
+```
+
+Run the app (API + agent + dashboard):
+
+```bash
+make ui-install ui-build
+F2F_LLM_PROVIDER=ollama F2F_LLM_MODEL=qwen3:8b uv run uvicorn forecast_to_floor.api.server:app --port 8090
+# or OpenAI: export OPENAI_API_KEY=...; F2F_LLM_MODEL defaults to gpt-4.1-mini
+```
+
 ## Configuration
 
 Settings come from environment variables with the `F2F_` prefix (see
@@ -42,6 +72,8 @@ Settings come from environment variables with the `F2F_` prefix (see
 | `F2F_DATABASE_URL` | `postgresql+psycopg://f2f:f2f@localhost:55433/f2f` | Postgres connection |
 | `F2F_MLFLOW_TRACKING_URI` | `http://localhost:5050` | MLflow server |
 | `F2F_DATA_DIR` | `./data` | Local data folder |
+| `F2F_LLM_PROVIDER` / `F2F_LLM_MODEL` | `openai` / `gpt-4.1-mini` | Agent model (any `init_chat_model` provider, e.g. `ollama` / `qwen3:8b`) |
+| `F2F_TRUST_PROXY_HEADERS` | `false` | Use `X-Forwarded-For` for rate limits (behind nginx) |
 
 ## Licence and data
 
