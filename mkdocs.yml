@@ -43,3 +43,4 @@ nav:
       - Database: data/database.md
   - Forecast:
       - Evaluation design: forecast/evaluation.md
+      - Features: forecast/features.md
