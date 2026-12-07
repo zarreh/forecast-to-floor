@@ -1,0 +1,62 @@
+[project]
+name = "forecast-to-floor"
+version = "0.1.0"
+description = "From a daily orders forecast to a warehouse staffing plan, with an AI analyst on top."
+readme = "README.md"
+authors = [{ name = "Ali Zarreh", email = "alireza.zarreh@gmail.com" }]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
+    "rich>=15.0.0",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+f2f = "forecast_to_floor.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.11.8,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "PTH", "PD"]
+
+[tool.ruff.lint.per-file-ignores]
+"notebooks/**" = ["E402", "B018"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+files = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+  "db: tests that need the Postgres service (make up)",
+  "slow: long-running tests",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "mypy>=2.4.1",
+    "pandas-stubs>=3.1.2.261202",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261206",
+]

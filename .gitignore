@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Env and secrets
+.env
+kaggle.json
+
+# Data and artifacts (reproducible via make targets)
+data/raw/*
+!data/raw/.gitkeep
+data/interim/
+data/processed/
+mlruns/
+mlartifacts/
+artifacts/
+site/
+
+# Notebooks / editors
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# Frontend
+node_modules/
+frontend/dist/

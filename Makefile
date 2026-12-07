@@ -1,0 +1,25 @@
+.DEFAULT_GOAL := help
+.PHONY: help install lint format typecheck test check
+
+help: ## List targets
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+install: ## Install Python deps and git hooks
+	uv sync
+	uv run pre-commit install
+
+lint: ## Ruff lint + format check
+	uv run ruff check .
+	uv run ruff format --check .
+
+format: ## Auto-fix lint and format
+	uv run ruff check --fix .
+	uv run ruff format .
+
+typecheck: ## mypy (strict)
+	uv run mypy
+
+test: ## Unit tests (no services needed)
+	uv run pytest -m "not db and not slow"
+
+check: lint typecheck test ## Everything CI runs
