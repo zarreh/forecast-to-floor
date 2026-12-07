@@ -1,9 +1,0 @@
-round: r3_tft
-description: >
-  Round 3 (TFT): a longer look-back (one year) and longer training than the Round 1 default.
-  TFT costs ~4 min per origin on a laptop GPU, so it is tuned by hand rather than with Optuna.
-split: tuning
-setups:
-  - name: tft_long
-    type: tft
-    params: {input_size: 364, max_steps: 1500, hidden_size: 64}
