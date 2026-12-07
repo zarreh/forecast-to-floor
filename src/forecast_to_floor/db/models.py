@@ -8,8 +8,10 @@ and ``app`` through new Alembic migrations.
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
-from sqlalchemy import Boolean, Date, Float, ForeignKey, Integer, MetaData, String
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, MetaData, String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -86,3 +88,78 @@ class ForecastTarget(Base):
     id: Mapped[str] = mapped_column(String(48), primary_key=True, comment="Kaggle row id")
     warehouse: Mapped[str] = mapped_column(ForeignKey("core.warehouse.warehouse"))
     date: Mapped[dt.date] = mapped_column(Date)
+
+
+# --------------------------------------------------------------------------- forecast schema
+
+
+class BacktestRun(Base):
+    __tablename__ = "backtest_run"
+    __table_args__ = {
+        "schema": "forecast",
+        "comment": "One row per (experiment round, setup, split) backtest.",
+    }
+
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True, comment="MLflow run id")
+    round: Mapped[str] = mapped_column(String(64), index=True)
+    setup: Mapped[str] = mapped_column(String(128))
+    model_type: Mapped[str] = mapped_column(String(32))
+    split: Mapped[str] = mapped_column(String(16), comment="tuning, confirm or all")
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB, comment="Full model + feature config")
+    wmape_mean: Mapped[float] = mapped_column(Float)
+    wmape_std: Mapped[float] = mapped_column(Float)
+    wmape_worst: Mapped[float] = mapped_column(Float)
+    wmape_pooled: Mapped[float] = mapped_column(Float)
+    bias_mean: Mapped[float] = mapped_column(Float)
+    mape_mean: Mapped[float] = mapped_column(Float)
+    n_origins: Mapped[int] = mapped_column(Integer)
+    duration_s: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+
+
+class BacktestPrediction(Base):
+    __tablename__ = "backtest_prediction"
+    __table_args__ = {"schema": "forecast", "comment": "Row-level backtest forecasts and actuals."}
+
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("forecast.backtest_run.run_id", ondelete="CASCADE"), primary_key=True
+    )
+    origin: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    warehouse: Mapped[str] = mapped_column(String(32), primary_key=True)
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    split: Mapped[str] = mapped_column(String(16))
+    horizon: Mapped[int] = mapped_column(Integer)
+    y: Mapped[float] = mapped_column(Float)
+    yhat: Mapped[float] = mapped_column(Float)
+
+
+class BacktestMetric(Base):
+    __tablename__ = "backtest_metric"
+    __table_args__ = {
+        "schema": "forecast",
+        "comment": "Pooled metrics per breakdown value (e.g. breakdown=warehouse, key=Brno_1).",
+    }
+
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("forecast.backtest_run.run_id", ondelete="CASCADE"), primary_key=True
+    )
+    breakdown: Mapped[str] = mapped_column(String(32), primary_key=True)
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    wmape: Mapped[float] = mapped_column(Float)
+    bias: Mapped[float] = mapped_column(Float)
+    mape: Mapped[float] = mapped_column(Float)
+    n: Mapped[int] = mapped_column(Integer)
+
+
+class FeatureImportance(Base):
+    __tablename__ = "feature_importance"
+    __table_args__ = {
+        "schema": "forecast",
+        "comment": "Gain importance per feature, averaged over origins (tree models only).",
+    }
+
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("forecast.backtest_run.run_id", ondelete="CASCADE"), primary_key=True
+    )
+    feature: Mapped[str] = mapped_column(String(64), primary_key=True)
+    importance: Mapped[float] = mapped_column(Float)

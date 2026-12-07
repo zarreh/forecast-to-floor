@@ -14,6 +14,15 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 VERSION_TABLE_SCHEMA = "app"
+# Tables in these schemas are written by loaders (pandas), not managed by migrations.
+UNMANAGED_SCHEMAS = {"raw"}
+
+
+def include_object(obj, name, type_, reflected, compare_to):  # type: ignore[no-untyped-def]
+    schema = getattr(obj, "schema", None)
+    if schema is None and hasattr(obj, "table"):
+        schema = obj.table.schema
+    return schema not in UNMANAGED_SCHEMAS
 
 
 def _url() -> str:
@@ -26,6 +35,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         include_schemas=True,
+        include_object=include_object,
         version_table_schema=VERSION_TABLE_SCHEMA,
     )
     with context.begin_transaction():
@@ -41,6 +51,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             include_schemas=True,
+            include_object=include_object,
             version_table_schema=VERSION_TABLE_SCHEMA,
         )
         with context.begin_transaction():

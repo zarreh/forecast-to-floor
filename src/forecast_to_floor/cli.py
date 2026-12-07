@@ -15,6 +15,8 @@ data_app = typer.Typer(help="Raw data acquisition.", no_args_is_help=True)
 db_app = typer.Typer(help="Database migrations and loading.", no_args_is_help=True)
 app.add_typer(data_app, name="data")
 app.add_typer(db_app, name="db")
+forecast_app = typer.Typer(help="Forecast experiments.", no_args_is_help=True)
+app.add_typer(forecast_app, name="forecast")
 
 
 @app.callback()
@@ -74,6 +76,59 @@ def db_load() -> None:
     counts = load(get_engine(), get_settings().raw_dir)
     for table, n in counts.items():
         typer.echo(f"{table:<28} {n:>7,} rows")
+
+
+@forecast_app.command("backtest")
+def forecast_backtest(
+    experiment: Annotated[Path, typer.Argument(help="Experiment YAML in configs/experiments/")],
+    split: Annotated[
+        str | None, typer.Option(help="tuning, confirm or all (default: from the file)")
+    ] = None,
+    only: Annotated[list[str] | None, typer.Option(help="Run only these setup names")] = None,
+    mlflow: Annotated[bool, typer.Option(help="Log runs to MLflow")] = True,
+    store: Annotated[bool, typer.Option(help="Save results to Postgres")] = True,
+) -> None:
+    """Run every setup of an experiment round through the rolling-origin backtest."""
+    import logging
+
+    from forecast_to_floor.db.engine import get_engine
+    from forecast_to_floor.forecast.backtest import BacktestConfig
+    from forecast_to_floor.forecast.experiments import Experiment, run_experiment
+    from forecast_to_floor.forecast.panel import Panel
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    exp = Experiment.from_yaml(experiment)
+    engine = get_engine()
+    results = run_experiment(
+        exp,
+        Panel.from_db(engine),
+        BacktestConfig.from_yaml(),
+        engine if store else None,
+        split=split,  # type: ignore[arg-type]
+        only=only,
+        use_mlflow=mlflow,
+    )
+    for r in sorted(results, key=lambda r: r.summary["wmape_mean"]):
+        s = r.summary
+        typer.echo(
+            f"{r.setup:<36} wmape {s['wmape_mean']:.4f} ± {s['wmape_std']:.4f}  "
+            f"worst {s['wmape_worst']:.4f}  bias {s['bias_mean']:+.4f}  [{r.duration_s:.0f}s]"
+        )
+
+
+@forecast_app.command("leaderboard")
+def forecast_leaderboard(
+    round_name: Annotated[str | None, typer.Option("--round", help="Filter by round")] = None,
+    split: Annotated[str, typer.Option(help="tuning, confirm or all")] = "tuning",
+) -> None:
+    """Print stored backtest results ranked by mean WMAPE across origins."""
+    from forecast_to_floor.db.engine import get_engine
+    from forecast_to_floor.forecast.store import load_runs
+
+    runs = load_runs(get_engine(), round_name)
+    runs = runs[runs["split"] == split]
+    cols = ["round", "setup", "wmape_mean", "wmape_std", "wmape_worst", "bias_mean", "mape_mean"]
+    typer.echo(runs[cols].round(4).to_string(index=False))
 
 
 if __name__ == "__main__":

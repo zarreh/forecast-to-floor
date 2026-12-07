@@ -101,13 +101,19 @@ def _validate(pred: pd.DataFrame, targets: pd.DataFrame, model_name: str) -> pd.
     return merged.drop(columns="_merge")
 
 
+@dataclass(frozen=True)
+class BacktestResult:
+    predictions: pd.DataFrame  # origin, split, warehouse, date, y, yhat, horizon + breakdowns
+    importance: pd.DataFrame | None  # origin, feature, importance (models that expose it)
+
+
 def run_origin(
     factory: ForecasterFactory,
     panel: Panel,
     cutoff: pd.Timestamp,
     split: str,
     cfg: BacktestConfig,
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, pd.DataFrame | None]:
     targets = build_targets(panel, cutoff, cfg.horizon_days, cfg.min_history_days)
     model = factory()
     ctx = panel.context(cutoff, targets[KEYS])
@@ -115,7 +121,37 @@ def run_origin(
     pred.insert(0, "split", split)
     pred.insert(0, "origin", cutoff)
     pred["horizon"] = (pred["date"] - cutoff).dt.days
-    return pred
+    importance = None
+    if hasattr(model, "feature_importance"):
+        imp = model.feature_importance()
+        importance = pd.DataFrame(
+            {"origin": cutoff, "feature": imp.index, "importance": imp.to_numpy()}
+        )
+    return pred, importance
+
+
+def run_backtest_detailed(
+    factory: ForecasterFactory,
+    panel: Panel,
+    cfg: BacktestConfig,
+    split: Split = "tuning",
+    origins: Sequence[tuple[pd.Timestamp, str]] | None = None,
+    n_jobs: int = 1,
+) -> BacktestResult:
+    """Run ``factory`` over the origins of ``split``; keep predictions and importances."""
+    todo = list(origins) if origins is not None else cfg.origins(split)
+    if n_jobs == 1:
+        parts = [run_origin(factory, panel, o, s, cfg) for o, s in todo]
+    else:
+        parts = Parallel(n_jobs=n_jobs)(
+            delayed(run_origin)(factory, panel, o, s, cfg) for o, s in todo
+        )
+    pred = pd.concat([p for p, _ in parts], ignore_index=True)
+    importances = [i for _, i in parts if i is not None]
+    return BacktestResult(
+        predictions=add_breakdown_columns(pred, panel.calendar),
+        importance=pd.concat(importances, ignore_index=True) if importances else None,
+    )
 
 
 def run_backtest(
@@ -127,15 +163,7 @@ def run_backtest(
     n_jobs: int = 1,
 ) -> pd.DataFrame:
     """Run ``factory`` over the origins of ``split`` and return scored-ready predictions."""
-    todo = list(origins) if origins is not None else cfg.origins(split)
-    if n_jobs == 1:
-        parts = [run_origin(factory, panel, o, s, cfg) for o, s in todo]
-    else:
-        parts = Parallel(n_jobs=n_jobs)(
-            delayed(run_origin)(factory, panel, o, s, cfg) for o, s in todo
-        )
-    pred = pd.concat(parts, ignore_index=True)
-    return add_breakdown_columns(pred, panel.calendar)
+    return run_backtest_detailed(factory, panel, cfg, split, origins, n_jobs).predictions
 
 
 def forecast_future(

@@ -1,0 +1,7 @@
+round: r0_smoke
+description: Pipeline smoke test (small LightGBM).
+split: tuning
+setups:
+  - name: lgbm_small
+    type: lightgbm
+    params: {n_estimators: 100}
