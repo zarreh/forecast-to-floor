@@ -1,0 +1,46 @@
+# Synthetic operations assumptions for the staffing optimisation (Phase B).
+# None of these numbers come from Rohlik: they are plausible, documented placeholders that make
+# the optimisation concrete. Change them here and re-run `f2f optim params`.
+seed: 7
+
+labour:
+  # Picking + packing + dispatch minutes per order, drawn uniformly per warehouse.
+  minutes_per_order: [9.0, 12.0]
+  # Share of paid time that is productive (breaks, walking, briefings).
+  utilisation: 0.85
+  shift_hours: 8.0
+
+# Base hourly wage (EUR) by country, with ±5% warehouse-level noise.
+hourly_wage_eur:
+  CZ: 9.5
+  HU: 8.0
+  DE: 16.0
+wage_noise: 0.05
+
+# Shifts and the share of daily workload that falls in each.
+shifts:
+  - {shift: early, start_hour: 6, share: 0.40}
+  - {shift: late, start_hour: 14, share: 0.45}
+  - {shift: night, start_hour: 22, share: 0.15}
+
+costs:
+  overtime_premium: 1.35    # x base wage
+  temp_premium: 1.6         # x base wage (agency mark-up and lower productivity)
+  unmet_penalty: 4.0        # x base wage per uncovered hour (late orders, SLA penalties)
+  max_overtime_hours: 2.0   # per permanent worker per shift
+
+capacity:
+  # Max permanent headcount = factor x workers needed on an average day (recent 90 days).
+  headcount_factor: 1.6
+  # Temp hours available per warehouse and shift = share x average required shift hours.
+  temp_share: 0.20
+  # Minimum permanent workers per shift on an open day (safety, supervision).
+  min_staff_per_shift: 3
+
+# Warehouses in the same city draw temps from one agency pool, capped below the sum of
+# their individual caps, which couples their plans.
+temp_pools:
+  - {pool: prague, warehouses: [Prague_1, Prague_2, Prague_3], share_of_sum: 0.6}
+
+# Roster patterns: every way to work 5 of 7 days (21 patterns).
+working_days_per_week: 5
