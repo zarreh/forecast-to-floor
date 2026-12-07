@@ -54,3 +54,15 @@ docs: ## Serve the docs at http://localhost:8001
 
 docs-build: ## Build the docs site (strict)
 	uv run --group docs mkdocs build --strict
+
+ui-install: ## Install frontend deps (npm ci in frontend/)
+	cd frontend && npm ci
+
+ui-dev: ## Vite dev server (proxies /api to VITE_API_TARGET, default http://localhost:8090)
+	cd frontend && npm run dev
+
+ui-build: ## Build the dashboard into frontend/dist (served by FastAPI)
+	cd frontend && npm run build
+
+ui-check: ## Frontend typecheck + lint + unit tests
+	cd frontend && npm run check
