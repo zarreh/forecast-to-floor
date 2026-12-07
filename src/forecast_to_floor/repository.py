@@ -104,6 +104,27 @@ def actuals(
     )
 
 
+def holidays(
+    engine: Engine, warehouse: str | None = None, start: str | None = None, end: str | None = None
+) -> pd.DataFrame:
+    """Distinct named holiday dates, optionally for one warehouse and a date range."""
+    return _read(
+        engine,
+        """
+        SELECT DISTINCT date, holiday_name AS name
+        FROM core.calendar
+        WHERE holiday_name IS NOT NULL
+          AND (CAST(:wh AS text) IS NULL OR warehouse = :wh)
+          AND (CAST(:start AS date) IS NULL OR date >= CAST(:start AS date))
+          AND (CAST(:end AS date) IS NULL OR date <= CAST(:end AS date))
+        ORDER BY date, name
+        """,
+        wh=warehouse,
+        start=start,
+        end=end,
+    )
+
+
 def final_run(engine: Engine) -> dict[str, Any] | None:
     df = _read(engine, "SELECT * FROM forecast.final_run ORDER BY created_at DESC LIMIT 1")
     return None if df.empty else {str(k): v for k, v in df.iloc[0].to_dict().items()}

@@ -69,6 +69,16 @@ def actuals(
     return records(repo.actuals(_engine(request), warehouse, start, end))
 
 
+@router.get("/holidays")
+def holidays(
+    request: Request,
+    warehouse: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+) -> list[dict[str, Any]]:
+    return records(repo.holidays(_engine(request), warehouse, start, end))
+
+
 @router.get("/forecast")
 def forecast(request: Request, warehouse: str | None = None) -> list[dict[str, Any]]:
     return records(repo.final_forecast(_engine(request), warehouse))

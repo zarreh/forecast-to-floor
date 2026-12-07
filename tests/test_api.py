@@ -39,3 +39,15 @@ def test_data_endpoints() -> None:
         "/api/staffing/what-if", json={"warehouses": ["Brno_1"], "demand_multiplier": 9}
     )
     assert whatif.status_code in (409, 422)
+
+
+@pytest.mark.db
+def test_holidays_endpoint() -> None:
+    from forecast_to_floor.api.server import create_app
+
+    client = TestClient(create_app(with_agent=False))
+    rows = client.get("/api/holidays", params={"start": "2024-03-01", "end": "2024-04-30"}).json()
+    assert rows and set(rows[0]) == {"date", "name"}
+    assert all("2024-03-01" <= r["date"] <= "2024-04-30" and r["name"] for r in rows)
+    one = client.get("/api/holidays", params={"warehouse": "Brno_1"}).json()
+    assert 0 < len(one) <= len(client.get("/api/holidays").json())
