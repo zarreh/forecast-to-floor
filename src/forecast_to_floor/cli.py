@@ -17,6 +17,8 @@ app.add_typer(data_app, name="data")
 app.add_typer(db_app, name="db")
 forecast_app = typer.Typer(help="Forecast experiments.", no_args_is_help=True)
 app.add_typer(forecast_app, name="forecast")
+optim_app = typer.Typer(help="Staffing optimisation.", no_args_is_help=True)
+app.add_typer(optim_app, name="optim")
 
 
 @app.callback()
@@ -197,6 +199,32 @@ def forecast_leaderboard(
     runs = runs[runs["split"] == split]
     cols = ["round", "setup", "wmape_mean", "wmape_std", "wmape_worst", "bias_mean", "mape_mean"]
     typer.echo(runs[cols].round(4).to_string(index=False))
+
+
+@optim_app.command("params")
+def optim_params(
+    days: Annotated[int, typer.Option(help="Size capacities on the last N days")] = 90,
+) -> None:
+    """Generate synthetic operations parameters from configs/optim.yaml and save them."""
+    import pandas as pd
+    from sqlalchemy import text
+
+    from forecast_to_floor.db.engine import get_engine
+    from forecast_to_floor.optim.params import generate
+    from forecast_to_floor.optim.store import save_params
+
+    engine = get_engine()
+    orders = pd.read_sql(
+        text(
+            "SELECT warehouse, date, orders FROM core.daily_orders "
+            "WHERE date > (SELECT max(date) FROM core.daily_orders) - make_interval(days => :d)"
+        ),
+        engine,
+        params={"d": days},
+    )
+    params = generate(orders)
+    save_params(engine, params)
+    typer.echo(params.warehouses.to_string(index=False))
 
 
 if __name__ == "__main__":

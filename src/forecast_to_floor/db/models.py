@@ -163,3 +163,110 @@ class FeatureImportance(Base):
     )
     feature: Mapped[str] = mapped_column(String(64), primary_key=True)
     importance: Mapped[float] = mapped_column(Float)
+
+
+# --------------------------------------------------------------------------- optim schema
+
+
+class WarehouseParams(Base):
+    __tablename__ = "warehouse_params"
+    __table_args__ = {"schema": "optim", "comment": "Synthetic labour parameters per warehouse."}
+
+    warehouse: Mapped[str] = mapped_column(String(32), primary_key=True)
+    country: Mapped[str] = mapped_column(String(2))
+    minutes_per_order: Mapped[float] = mapped_column(Float)
+    hourly_wage: Mapped[float] = mapped_column(Float, comment="EUR per hour")
+    avg_daily_orders: Mapped[float] = mapped_column(Float)
+    max_headcount: Mapped[int] = mapped_column(Integer)
+    min_staff_per_shift: Mapped[int] = mapped_column(Integer)
+    temp_cap_early: Mapped[float] = mapped_column(Float, comment="Temp hours per day")
+    temp_cap_late: Mapped[float] = mapped_column(Float)
+    temp_cap_night: Mapped[float] = mapped_column(Float)
+
+
+class ParamSet(Base):
+    __tablename__ = "param_set"
+    __table_args__ = {
+        "schema": "optim",
+        "comment": "Shifts, patterns, pools and cost multipliers as JSON (one row).",
+    }
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class Plan(Base):
+    __tablename__ = "plan"
+    __table_args__ = {"schema": "optim", "comment": "One staffing plan (roster + recourse)."}
+
+    plan_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    study: Mapped[str] = mapped_column(String(64), index=True, comment="e.g. test_period")
+    kind: Mapped[str] = mapped_column(String(16), comment="deterministic or stochastic")
+    origin: Mapped[dt.date] = mapped_column(Date, comment="Forecast origin")
+    start_date: Mapped[dt.date] = mapped_column(Date)
+    end_date: Mapped[dt.date] = mapped_column(Date)
+    n_scenarios: Mapped[int] = mapped_column(Integer)
+    headcount: Mapped[int] = mapped_column(Integer)
+    expected_cost: Mapped[float] = mapped_column(Float, comment="Objective (EUR)")
+    costs: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(32))
+    solve_seconds: Mapped[float] = mapped_column(Float)
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PlanRoster(Base):
+    __tablename__ = "plan_roster"
+    __table_args__ = {"schema": "optim", "comment": "Permanent workers per pattern and shift."}
+
+    plan_id: Mapped[str] = mapped_column(
+        ForeignKey("optim.plan.plan_id", ondelete="CASCADE"), primary_key=True
+    )
+    warehouse: Mapped[str] = mapped_column(String(32), primary_key=True)
+    pattern: Mapped[str] = mapped_column(String(16), primary_key=True)
+    shift: Mapped[str] = mapped_column(String(16), primary_key=True)
+    workers: Mapped[int] = mapped_column(Integer)
+
+
+class PlanDaily(Base):
+    __tablename__ = "plan_daily"
+    __table_args__ = {
+        "schema": "optim",
+        "comment": "Hours per warehouse, day and shift; recourse averaged over scenarios.",
+    }
+
+    plan_id: Mapped[str] = mapped_column(
+        ForeignKey("optim.plan.plan_id", ondelete="CASCADE"), primary_key=True
+    )
+    warehouse: Mapped[str] = mapped_column(String(32), primary_key=True)
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    shift: Mapped[str] = mapped_column(String(16), primary_key=True)
+    required: Mapped[float] = mapped_column(Float)
+    rostered: Mapped[float] = mapped_column(Float)
+    overtime: Mapped[float] = mapped_column(Float)
+    temp: Mapped[float] = mapped_column(Float)
+    unmet: Mapped[float] = mapped_column(Float)
+
+
+class PlanEvaluation(Base):
+    __tablename__ = "plan_evaluation"
+    __table_args__ = {
+        "schema": "optim",
+        "comment": "Cost of a fixed roster against a demand set (scenarios or actuals).",
+    }
+
+    plan_id: Mapped[str] = mapped_column(
+        ForeignKey("optim.plan.plan_id", ondelete="CASCADE"), primary_key=True
+    )
+    demand_set: Mapped[str] = mapped_column(String(32), primary_key=True)
+    warehouse: Mapped[str] = mapped_column(String(32), primary_key=True, comment="or 'ALL'")
+    n_scenarios: Mapped[int] = mapped_column(Integer)
+    roster_cost: Mapped[float] = mapped_column(Float)
+    overtime_cost: Mapped[float] = mapped_column(Float)
+    temp_cost: Mapped[float] = mapped_column(Float)
+    unmet_cost: Mapped[float] = mapped_column(Float)
+    total_cost: Mapped[float] = mapped_column(Float)
+    total_cost_p90: Mapped[float] = mapped_column(Float, comment="90th pct over scenarios")
+    unmet_hours: Mapped[float] = mapped_column(Float, comment="Mean per scenario")
+    idle_hours: Mapped[float] = mapped_column(Float, comment="Rostered but not needed")
+    service_level: Mapped[float] = mapped_column(Float, comment="Share of hours covered")

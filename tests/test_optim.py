@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -72,3 +73,41 @@ def test_stochastic_plan_uses_all_scenarios() -> None:
     plan = solve_plan(required_hours(scen, params), params)
     assert plan.daily["scenario"].nunique() == 3
     assert plan.details["groups"][0]["n_scenarios"] == 3
+
+
+def test_study_compares_plans_out_of_sample() -> None:
+    from forecast_to_floor.forecast.uncertainty import ErrorModel
+    from forecast_to_floor.optim.pipeline import run_study, vss_table
+
+    rng = np.random.default_rng(0)
+    dates = pd.date_range("2024-01-01", periods=14)
+    backtest = pd.DataFrame(
+        {
+            "origin": np.repeat(pd.to_datetime(["2023-01-01", "2023-06-01", "2023-09-01"]), 14),
+            "warehouse": "Frankfurt_1",
+            "horizon": np.tile(np.arange(1, 15), 3),
+            "yhat": 1800.0,
+            "y": 1800.0 * np.exp(rng.normal(0, 0.08, 42)),
+        }
+    )
+    forecast = pd.DataFrame(
+        {"warehouse": "Frankfurt_1", "date": dates, "horizon": np.arange(1, 15), "yhat": 1800.0}
+    )
+    params = generate(forecast.rename(columns={"yhat": "orders"}))
+    actual = forecast.rename(columns={"yhat": "orders"}).assign(orders=1900.0)
+    res = run_study(
+        study="t",
+        origin=pd.Timestamp("2023-12-31"),
+        forecast=forecast,
+        error_model=ErrorModel.fit(backtest),
+        params=params,
+        actual=actual,
+        n_scenarios=5,
+        n_eval=10,
+    )
+    ev = res.evaluations
+    assert set(ev["demand_set"]) == {"oos", "actual"}
+    allwh = ev[ev["warehouse"] == "ALL"]
+    assert (allwh["service_level"] <= 1.0).all() and (allwh["total_cost_p90"] >= 0).all()
+    table = vss_table(ev)
+    assert {"deterministic", "stochastic", "vss"} <= set(table.columns)
