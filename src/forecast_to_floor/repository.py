@@ -85,9 +85,15 @@ def final_forecast(engine: Engine, warehouse: str | None = None) -> pd.DataFrame
 
 
 def leaderboard(
-    engine: Engine, split: str = "tuning", round_name: str | None = None, limit: int = 50
+    engine: Engine,
+    split: str = "tuning",
+    round_name: str | None = None,
+    limit: int = 50,
+    model_type: str | None = None,
+    best_per_model_type: bool = False,
 ) -> pd.DataFrame:
-    return _read(
+    """Backtest runs ranked by mean WMAPE; optionally only the best run of each model family."""
+    df = _read(
         engine,
         """
         SELECT round || ':' || setup AS setup, model_type, split, round(wmape_mean::numeric, 4)
@@ -97,12 +103,16 @@ def leaderboard(
                n_origins, round(duration_s::numeric, 0) AS duration_s
         FROM forecast.backtest_run
         WHERE split = :split AND (CAST(:round AS text) IS NULL OR round = :round)
-        ORDER BY wmape_mean LIMIT :limit
+          AND (CAST(:mt AS text) IS NULL OR model_type = :mt)
+        ORDER BY wmape_mean
         """,
         split=split,
         round=round_name,
-        limit=limit,
+        mt=model_type,
     )
+    if best_per_model_type:
+        df = df.drop_duplicates("model_type")
+    return df.head(limit).reset_index(drop=True)
 
 
 def model_breakdown(

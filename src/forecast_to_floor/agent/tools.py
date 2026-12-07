@@ -1,0 +1,222 @@
+"""Typed, read-only tools for the AI analyst.
+
+Each tool returns compact JSON. The UI renders the same payload as a chart or table (keyed by
+tool name), so numbers shown to the user always come from a tool call, not from the model.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Literal
+
+import pandas as pd
+from langchain_core.tools import BaseTool, tool
+from sqlalchemy import Engine
+
+from forecast_to_floor import repository as repo
+from forecast_to_floor.agent.sql_guard import SQLRejectedError, describe_schema, run_query
+
+MAX_ROWS_TO_MODEL = 120
+
+
+def _records(df: pd.DataFrame, limit: int = MAX_ROWS_TO_MODEL) -> list[dict[str, Any]]:
+    out = df.head(limit).copy()
+    for col in out.columns:
+        if pd.api.types.is_datetime64_any_dtype(out[col]):
+            out[col] = out[col].dt.strftime("%Y-%m-%d")
+        elif pd.api.types.is_float_dtype(out[col]):
+            out[col] = out[col].round(4)
+    records: list[dict[str, Any]] = json.loads(out.to_json(orient="records", date_format="iso"))
+    for r in records:
+        for k, v in r.items():
+            if isinstance(v, str) and len(v) == 24 and v.endswith("T00:00:00.000Z"):
+                r[k] = v[:10]
+    return records
+
+
+def _payload(kind: str, df: pd.DataFrame | None = None, **extra: Any) -> str:
+    body: dict[str, Any] = {"kind": kind, **extra}
+    if df is not None:
+        body["rows"] = _records(df)
+        body["n_rows"] = len(df)
+        if len(df) > MAX_ROWS_TO_MODEL:
+            body["truncated"] = True
+    return json.dumps(body, default=str)
+
+
+def build_tools(engine: Engine) -> list[BaseTool]:
+    """Bind the tools to a database engine."""
+
+    @tool
+    def list_warehouses() -> str:
+        """List the 7 warehouses with country, history span and average daily orders (last 90
+        days). Use this first when the user names a city or asks 'which warehouses'."""
+        return _payload("table", repo.warehouses(engine))
+
+    @tool
+    def get_actual_orders(warehouse: str, start: str | None = None, end: str | None = None) -> str:
+        """Observed daily orders for one warehouse (training period 2020-12-05..2024-03-15),
+        with holiday names. Dates are YYYY-MM-DD. Keep ranges short (≤ 120 days)."""
+        df = repo.actuals(engine, warehouse, start, end)
+        return _payload("timeseries", df, x="date", y=["orders"], warehouse=warehouse)
+
+    @tool
+    def get_forecast(warehouse: str | None = None) -> str:
+        """The final forecast for the Kaggle test period (2024-03-16..2024-05-15) with an 80%
+        interval (p10..p90). Omit warehouse to get per-warehouse totals."""
+        run = repo.final_run(engine)
+        if run is None:
+            return _payload("error", message="No final forecast has been produced yet.")
+        df = repo.final_forecast(engine, warehouse)
+        meta = {
+            "model": run["setup"],
+            "kaggle_private_mape": run.get("kaggle_private_mape"),
+            "kaggle_public_mape": run.get("kaggle_public_mape"),
+            "backtest_wmape_confirm": run.get("confirm_wmape"),
+        }
+        if warehouse is None:
+            totals = (
+                df.groupby("warehouse")[["yhat", "p10", "p90"]]
+                .sum()
+                .round(0)
+                .reset_index()
+                .rename(columns={"yhat": "total_orders", "p10": "p10_total", "p90": "p90_total"})
+            )
+            return _payload("table", totals, **meta, note="Sums of daily values over the period")
+        return _payload(
+            "forecast", df, x="date", y=["yhat"], band=["p10", "p90"], warehouse=warehouse, **meta
+        )
+
+    @tool
+    def get_model_leaderboard(
+        split: Literal["tuning", "confirm"] = "tuning",
+        best_per_model_type: bool = True,
+        model_type: Literal["lightgbm", "xgboost", "arima", "prophet", "tft", "ensemble"]
+        | None = None,
+        round_name: str | None = None,
+        limit: int = 15,
+    ) -> str:
+        """Backtest leaderboard: mean WMAPE over forecast origins (lower is better), its spread,
+        worst origin and bias. best_per_model_type=True (default) shows the best setup of each
+        family (LightGBM, XGBoost, ARIMA, Prophet, TFT, ensemble), which is right for 'which
+        model won' questions; set it False to list every experiment. 'tuning' origins were used
+        for model selection; 'confirm' origins were held back. Setups are named 'round:setup'."""
+        df = repo.leaderboard(
+            engine, split, round_name, min(limit, 50), model_type, best_per_model_type
+        )
+        return _payload("table", df, metric="wmape_mean")
+
+    @tool
+    def compare_models(
+        setups: list[str],
+        breakdown: Literal["warehouse", "horizon_week", "dow", "day_type", "origin", "month"],
+        split: Literal["tuning", "confirm"] = "tuning",
+    ) -> str:
+        """Compare WMAPE and bias of 1-6 setups ('round:setup', see the leaderboard) by a
+        breakdown: warehouse, horizon_week (1-9), dow, day_type (holiday, pre_holiday, ...),
+        origin or month."""
+        df = repo.model_breakdown(engine, setups[:6], breakdown, split)
+        return _payload("grouped_bar", df, x="key", y="wmape", series="setup", breakdown=breakdown)
+
+    @tool
+    def get_backtest_series(
+        setups: list[str],
+        origin: str,
+        warehouse: str,
+        split: Literal["tuning", "confirm"] = "tuning",
+    ) -> str:
+        """Forecast vs actual orders for one backtest window (origin date, see the leaderboard
+        breakdown by origin) and one warehouse, for 1-4 setups."""
+        df = repo.backtest_series(engine, setups[:4], origin, warehouse, split)
+        return _payload("backtest", df, x="date", y="yhat", actual="y", series="setup")
+
+    @tool
+    def get_feature_importance(setup: str, top: int = 15) -> str:
+        """Gain-based feature importance (share of total) of a tree model setup ('round:setup')."""
+        df = repo.feature_importance(engine, setup, min(top, 40))
+        return _payload("bar", df, x="feature", y="importance")
+
+    @tool
+    def get_staffing_plan(study: str = "test_period", warehouse: str = "ALL") -> str:
+        """Staffing plans built from the forecast: deterministic (point forecast) vs stochastic
+        (forecast scenarios). Returns headcount and the expected out-of-sample cost breakdown
+        (roster, overtime, temps, unmet) and service level. warehouse='ALL' for the total."""
+        plans = repo.plans(engine, study)
+        if plans.empty:
+            return _payload("error", message=f"No staffing study '{study}' found.")
+        evals = repo.plan_evaluations(engine, study, warehouse)
+        return _payload("staffing", evals, plans=_records(plans))
+
+    @tool
+    def get_roster(plan_id: str, warehouse: str) -> str:
+        """Permanent workers per shift and weekly pattern (e.g. off_sasu = Saturday and Sunday
+        off) for one plan ('<study>:deterministic' or '<study>:stochastic') and warehouse."""
+        df = repo.plan_roster(engine, plan_id)
+        return _payload("table", df[df["warehouse"] == warehouse])
+
+    @tool
+    def run_staffing_what_if(
+        warehouses: list[str],
+        demand_multiplier: float = 1.0,
+        minutes_per_order_multiplier: float = 1.0,
+        wage_multiplier: float = 1.0,
+        overtime_premium: float | None = None,
+        temp_premium: float | None = None,
+        max_overtime_hours: float | None = None,
+        temp_capacity_multiplier: float = 1.0,
+    ) -> str:
+        """Re-plan staffing for the test period under changed assumptions and compare with the
+        baseline plan. Bounds: demand_multiplier 0.7-1.5, minutes_per_order_multiplier 0.7-1.3,
+        wage_multiplier 0.8-1.5, overtime_premium 1-2.5 (x wage), temp_premium 1-3 (x wage),
+        max_overtime_hours 0-4 per worker per shift, temp_capacity_multiplier 0-3."""
+        from forecast_to_floor.optim.store import load_params
+        from forecast_to_floor.optim.whatif import WhatIfRequest, run_what_if
+
+        forecast = repo.final_forecast(engine)
+        if forecast.empty:
+            return _payload("error", message="No final forecast to plan from yet.")
+        req = WhatIfRequest(
+            warehouses=warehouses,
+            demand_multiplier=demand_multiplier,
+            minutes_per_order_multiplier=minutes_per_order_multiplier,
+            wage_multiplier=wage_multiplier,
+            overtime_premium=overtime_premium,
+            temp_premium=temp_premium,
+            max_overtime_hours=max_overtime_hours,
+            temp_capacity_multiplier=temp_capacity_multiplier,
+        )
+        forecast["date"] = pd.to_datetime(forecast["date"])
+        result = run_what_if(forecast, load_params(engine), req)
+        return json.dumps({"kind": "what_if", **result}, default=str)
+
+    @tool
+    def describe_tables() -> str:
+        """Tables and columns (with descriptions) available to run_sql. Call before writing SQL."""
+        return json.dumps({"kind": "schema", "tables": describe_schema(engine)}, default=str)
+
+    @tool
+    def run_sql(query: str) -> str:
+        """Run ONE read-only PostgreSQL SELECT over schema-qualified tables in core, forecast or
+        optim (max 200 rows). Use only when no other tool answers the question."""
+        try:
+            df = run_query(engine, query)
+        except SQLRejectedError as exc:
+            return _payload("error", message=f"Query rejected: {exc}")
+        except Exception as exc:  # database errors go back to the model to fix its SQL
+            return _payload("error", message=f"Query failed: {str(exc).splitlines()[0][:300]}")
+        return _payload("table", df, sql=query)
+
+    return [
+        list_warehouses,
+        get_actual_orders,
+        get_forecast,
+        get_model_leaderboard,
+        compare_models,
+        get_backtest_series,
+        get_feature_importance,
+        get_staffing_plan,
+        get_roster,
+        run_staffing_what_if,
+        describe_tables,
+        run_sql,
+    ]

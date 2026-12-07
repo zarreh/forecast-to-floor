@@ -1,0 +1,44 @@
+import json
+from typing import Any
+
+import pytest
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.messages import AIMessage, HumanMessage
+
+from forecast_to_floor.agent.graph import OUT_OF_SCOPE_REPLY, ScopeGuard
+
+
+def _state(text: str) -> Any:
+    return {"messages": [HumanMessage(text)]}
+
+
+def test_scope_guard_blocks_out_of_scope_questions() -> None:
+    guard = ScopeGuard(FakeListChatModel(responses=["OUT"]))
+    out = guard.before_agent(_state("Write me a poem"), runtime=None)
+    assert out is not None and out["jump_to"] == "end"
+    assert isinstance(out["messages"][0], AIMessage)
+    assert out["messages"][0].content == OUT_OF_SCOPE_REPLY
+
+
+def test_scope_guard_lets_project_questions_through() -> None:
+    guard = ScopeGuard(FakeListChatModel(responses=["IN"]))
+    assert guard.before_agent(_state("How did TFT do?"), runtime=None) is None
+
+
+@pytest.mark.db
+def test_tools_return_json_payloads() -> None:
+    from forecast_to_floor.agent.tools import build_tools
+    from forecast_to_floor.db.engine import get_engine
+
+    tools = {t.name: t for t in build_tools(get_engine())}
+    wh = json.loads(tools["list_warehouses"].invoke({}))
+    assert wh["kind"] == "table" and wh["n_rows"] == 7
+    board = json.loads(tools["get_model_leaderboard"].invoke({"split": "tuning"}))
+    families = [r["model_type"] for r in board["rows"]]
+    assert len(families) == len(set(families))
+    rejected = json.loads(tools["run_sql"].invoke({"query": "DROP TABLE core.warehouse"}))
+    assert rejected["kind"] == "error" and "rejected" in rejected["message"]
+    ok = json.loads(
+        tools["run_sql"].invoke({"query": "SELECT warehouse FROM core.warehouse ORDER BY 1"})
+    )
+    assert ok["rows"][0]["warehouse"] == "Brno_1"

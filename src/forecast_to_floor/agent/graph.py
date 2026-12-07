@@ -1,0 +1,111 @@
+"""Agent assembly: model, tools, guardrail middleware and checkpointer."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Any
+
+from langchain.agents import create_agent
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    AgentState,
+    ModelCallLimitMiddleware,
+    ToolCallLimitMiddleware,
+    hook_config,
+)
+from langchain.chat_models import init_chat_model
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langgraph.runtime import Runtime
+from langgraph.types import Checkpointer
+from sqlalchemy import Engine
+
+from forecast_to_floor.agent.tools import build_tools
+from forecast_to_floor.settings import get_settings
+
+log = logging.getLogger(__name__)
+PROMPT = (Path(__file__).parent / "prompt.md").read_text()
+
+SCOPE_PROMPT = """You are a strict topic filter for an analytics assistant about ONE project:
+forecasting daily e-grocery orders for 7 Rohlik warehouses (Prague, Brno, Budapest, Munich,
+Frankfurt), comparing forecasting models and backtests, and planning warehouse staffing
+(rosters, overtime, temps, costs, what-if scenarios) from that forecast.
+
+Reply with exactly IN if the user's latest message is about that project (including greetings,
+follow-ups, "explain this metric", or questions about how the project works). Reply with exactly
+OUT for anything else."""
+
+OUT_OF_SCOPE_REPLY = (
+    "I can only help with this project: the orders forecasts for the seven Rohlik warehouses, "
+    "how the models compare, and the staffing plans built from them. Try asking, for example, "
+    "*Which model won the backtests?* or *What happens to staffing cost if demand is 10% higher "
+    "in Prague?*"
+)
+
+
+def make_model(temperature: float = 0.0) -> BaseChatModel:
+    s = get_settings()
+    kwargs: dict[str, Any] = {"temperature": temperature}
+    if s.llm_provider == "ollama":
+        kwargs["base_url"] = s.ollama_base_url
+        kwargs["reasoning"] = False
+    model = init_chat_model(s.llm_model, model_provider=s.llm_provider, **kwargs)
+    return model  # type: ignore[no-any-return]
+
+
+class ScopeGuard(AgentMiddleware):
+    """Refuse off-topic questions before the agent spends any tool or model budget.
+
+    Fails open: if the classifier errors, the agent still runs under its own scope rules.
+    """
+
+    def __init__(self, classifier: BaseChatModel) -> None:
+        super().__init__()
+        self.classifier = classifier
+
+    @staticmethod
+    def _last_question(state: AgentState) -> str | None:
+        for msg in reversed(state["messages"]):
+            if isinstance(msg, HumanMessage):
+                return str(msg.content)[:2000]
+        return None
+
+    def _verdict(self, text: str) -> bool:
+        try:
+            out = self.classifier.invoke([SystemMessage(SCOPE_PROMPT), HumanMessage(text)]).content
+            return "OUT" not in str(out).upper().split()[-1:]
+        except Exception:  # pragma: no cover - network / provider errors
+            log.warning("Scope classifier failed; continuing", exc_info=True)
+            return True
+
+    @hook_config(can_jump_to=["end"])
+    def before_agent(self, state: AgentState, runtime: Runtime) -> dict[str, Any] | None:
+        question = self._last_question(state)
+        if question is None or self._verdict(question):
+            return None
+        return {"messages": [AIMessage(OUT_OF_SCOPE_REPLY)], "jump_to": "end"}
+
+
+def build_agent(
+    engine: Engine,
+    checkpointer: Checkpointer | None = None,
+    model: BaseChatModel | None = None,
+    scope_guard: bool = True,
+) -> Any:
+    s = get_settings()
+    llm = model or make_model()
+    middleware: list[Any] = [
+        ModelCallLimitMiddleware(run_limit=s.agent_max_model_calls, exit_behavior="end"),
+        ToolCallLimitMiddleware(run_limit=s.agent_max_tool_calls, exit_behavior="continue"),
+    ]
+    if scope_guard:
+        middleware.insert(0, ScopeGuard(llm))
+    return create_agent(
+        llm,
+        tools=build_tools(engine),
+        system_prompt=PROMPT,
+        middleware=middleware,
+        checkpointer=checkpointer,
+        name="floor_analyst",
+    )

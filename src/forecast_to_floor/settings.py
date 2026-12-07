@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     optuna_storage_url: str = "postgresql+psycopg://f2f:f2f@localhost:55433/optuna"
     kaggle_competition: str = "rohlik-orders-forecasting-challenge"
 
+    # AI analyst
+    llm_provider: str = "openai"  # any init_chat_model provider, e.g. openai, ollama, anthropic
+    llm_model: str = "gpt-4.1-mini"
+    ollama_base_url: str = "http://localhost:11434"
+    agent_max_model_calls: int = 10
+    agent_max_tool_calls: int = 12
+
     @property
     def raw_dir(self) -> Path:
         return self.data_dir / "raw"
