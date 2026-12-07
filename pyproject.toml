@@ -74,7 +74,23 @@ dev = [
     "statsmodels>=0.15.0",
     "types-pyyaml>=6.0.12.20261206",
 ]
+dl = [
+    "neuralforecast>=3.4.0",
+]
 docs = [
     "mkdocs-material>=9.8.2",
     "mkdocstrings[python]>=1.0.8",
 ]
+train = [
+    "lightgbm>=4.7.0",
+    "mlflow-skinny>=3.18.0",
+    "optuna>=5.1.0",
+    "prophet>=1.5.0",
+    "scikit-learn>=1.9.1",
+    "statsforecast>=2.0.1",
+    "xgboost>=3.4.1",
+]
+
+[tool.uv]
+# Local development installs everything; the app image installs only the base dependencies.
+default-groups = ["dev", "docs", "train", "dl"]
