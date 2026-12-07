@@ -5,15 +5,15 @@ import { BarsChart } from "@/components/charts/BarsChart";
 import { TimeChart } from "@/components/charts/TimeChart";
 import { pivot, setupLabels } from "@/components/chat/toolVisual";
 import { PageContainer } from "@/components/page";
-import { FamilyBadge } from "@/components/ui/badge";
+import { Badge, FamilyBadge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { MultiSelect, Segmented, Select, Switch } from "@/components/ui/controls";
 import { ChartSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import type { Breakdown, LeaderboardRow, Split } from "@/lib/api";
-import { date, humanize, int, pct, pctAxis, signedPct, splitSetup } from "@/lib/format";
+import { addDays, date, humanize, int, pct, pctAxis, signedPct, splitSetup } from "@/lib/format";
 import { FAMILIES, familyColor, familyLabel, familyOf, seriesColor } from "@/lib/palette";
-import { useBacktest, useCompare, useFeatureImportance, useLeaderboard, useOrigins, useSetupFamilies, useWarehouses } from "@/lib/queries";
+import { useBacktest, useCompare, useFeatureImportance, useHolidays, useLeaderboard, useOrigins, useSetupFamilies, useWarehouses } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 type SortKey = "wmape_mean" | "wmape_std" | "wmape_worst" | "bias_mean" | "mape_mean" | "duration_s" | "setup";
@@ -48,14 +48,11 @@ function breakdownLabel(b: Breakdown, key: string | number): string {
   return k.replace("_", " ");
 }
 
+/** Bias as a soft chip: green when small, amber for over-forecast, red for under-forecast. */
 function BiasCell({ v }: { v: number | null }) {
   if (v === null) return <span className="text-muted-foreground">–</span>;
-  const strong = Math.abs(v) >= 0.01;
-  return (
-    <span className={cn("tabular-nums", v > 0 ? "text-warning" : v < 0 ? "text-primary" : "", !strong && "opacity-80")}>
-      {signedPct(v, 2)}
-    </span>
-  );
+  const tone = Math.abs(v) < 0.01 ? "success" : v > 0 ? "warning" : "danger";
+  return <Badge tone={tone} className="tabular-nums">{signedPct(v, 2)}</Badge>;
 }
 
 function Leaderboard({ split, setSplit }: { split: Split; setSplit: (s: Split) => void }) {
@@ -129,7 +126,7 @@ function Leaderboard({ split, setSplit }: { split: Split; setSplit: (s: Split) =
               onClick={() => setFamily(f)}
               className={cn(
                 "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium",
-                family === f ? "border-primary/40 bg-primary-soft text-primary" : "text-muted-foreground hover:text-foreground",
+                family === f ? "border-primary/40 bg-primary-soft text-brand" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {f !== "all" && <span className="size-2 rounded-full" style={{ background: familyColor(f) }} />}
@@ -279,6 +276,7 @@ function BacktestExplorer() {
   const best = useLeaderboard(split, true);
   const setups = picked[split] ?? (best.data ?? []).slice(0, 4).map((r) => r.setup);
   const q = useBacktest(setups, o?.origin, warehouse, split);
+  const holidays = useHolidays(warehouse, o && addDays(o.origin, 1), o && addDays(o.origin, 61));
 
   const chart = useMemo(() => {
     const rows = q.data ?? [];
@@ -327,6 +325,7 @@ function BacktestExplorer() {
           <TimeChart
             height={300}
             data={chart.rows}
+            holidays={holidays}
             series={[
               { key: "actual", label: "Actual", color: "var(--chart-actual)", width: 2 },
               ...chart.columns.map((c, i) => {

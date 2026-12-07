@@ -10,7 +10,7 @@ import { ErrorState } from "@/components/ui/states";
 import type { ActualRow } from "@/lib/api";
 import { date, int, weekStart } from "@/lib/format";
 import { seriesColor } from "@/lib/palette";
-import { useActuals, useWarehouses } from "@/lib/queries";
+import { useActuals, useHolidays, useWarehouses } from "@/lib/queries";
 
 const COUNTRY: Record<string, string> = { CZ: "Czechia", HU: "Hungary", DE: "Germany" };
 
@@ -43,6 +43,7 @@ export function weeklyByWarehouse(rows: readonly ActualRow[]): { rows: Record<st
 export function DataPage() {
   const wh = useWarehouses();
   const actuals = useActuals();
+  const holidays = useHolidays();
   const weekly = useMemo(() => weeklyByWarehouse(actuals.data ?? []), [actuals.data]);
   const order = (wh.data ?? []).map((w) => w.warehouse);
   const series = (order.length ? order : weekly.warehouses).map((w, i) => ({ key: w, label: w, color: seriesColor(i) }));
@@ -118,6 +119,7 @@ export function DataPage() {
               data={weekly.rows}
               series={[...series, ...extra.map((w, i) => ({ key: w, label: w, color: seriesColor(series.length + i) }))]}
               weekly
+              holidays={holidays}
             />
           )}
         </CardBody>

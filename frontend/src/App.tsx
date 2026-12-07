@@ -1,7 +1,7 @@
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { ChatProvider } from "@/components/chat/runtime";
 import { Sidebar } from "@/components/layout/Sidebar";
-import { TopBar } from "@/components/layout/TopBar";
+import { Header } from "@/components/layout/Header";
 import { ToastProvider } from "@/components/ui/toast";
 import { RouterProvider, useRouter } from "@/lib/router";
 import { ThemeProvider } from "@/lib/theme";
@@ -29,15 +29,15 @@ function Page() {
 
 function Shell() {
   return (
-    <div className="flex h-dvh overflow-hidden">
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar />
-        <main id="main" className="min-h-0 flex-1 overflow-y-auto">
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <Header />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+        <main id="main" className="bg-background min-w-0 flex-1 overflow-y-auto">
           <Page />
         </main>
+        <ChatPanel />
       </div>
-      <ChatPanel />
     </div>
   );
 }

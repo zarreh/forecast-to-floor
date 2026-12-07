@@ -38,7 +38,7 @@ import {
   type WhatIfResult,
 } from "@/lib/api";
 import { date, eur, humanize, int, pct, signedEur, signedInt, signedPct } from "@/lib/format";
-import { useDaily, useEvaluations, usePlans, useRoster, useWarehouses } from "@/lib/queries";
+import { useDaily, useEvaluations, useHolidays, usePlans, useRoster, useWarehouses } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 const SHIFTS: Shift[] = ["early", "late", "night"];
@@ -65,7 +65,7 @@ function Week({ pattern }: { pattern: string }) {
           key={d}
           className={cn(
             "grid size-4 place-items-center rounded-[3px] text-[9px] font-semibold",
-            off.includes(d) ? "bg-muted text-muted-foreground" : "bg-primary/80 text-primary-foreground",
+            off.includes(d) ? "bg-muted text-muted-foreground" : "bg-primary/15 text-brand",
           )}
         >
           {DAY_LABEL[d]}
@@ -186,7 +186,7 @@ function RosterHeatmap({ rows }: { rows: readonly RosterRow[] }) {
                   <td key={s} className="px-1.5 py-1">
                     <div
                       className={cn("rounded-md py-1 text-center text-[12px] font-semibold tabular-nums", w === 0 && "text-muted-foreground/50 font-normal")}
-                      style={w ? { background: `color-mix(in oklch, var(--primary) ${Math.round(12 + (w / max) * 60)}%, transparent)`, color: w / max > 0.55 ? "var(--primary-foreground)" : undefined } : undefined}
+                      style={w ? { background: `color-mix(in srgb, var(--primary) ${Math.round(10 + (w / max) * 82)}%, var(--surface))`, color: w / max > 0.5 ? "var(--primary-foreground)" : "var(--foreground)" } : undefined}
                     >
                       {w || "·"}
                     </div>
@@ -218,6 +218,7 @@ function PlanDetail({ plans }: { plans: Plan[] }) {
   const current = warehouse ?? wh.data?.[0]?.warehouse ?? "Prague_1";
   const daily = useDaily(plan?.plan_id, current);
   const roster = useRoster(plan?.plan_id);
+  const holidays = useHolidays(current, daily.data?.[0]?.date, daily.data?.[daily.data.length - 1]?.date);
   const days = useMemo(() => aggregateDaily(daily.data ?? [], shift), [daily.data, shift]);
   const rosterRows = useMemo(
     () => (roster.data ?? []).filter((r) => r.warehouse === current && (shift === "all" || r.shift === shift)),
@@ -280,7 +281,7 @@ function PlanDetail({ plans }: { plans: Plan[] }) {
                 Unmet <b className={cn("tabular-nums", sums.unmet > 0 ? "text-danger" : "text-foreground")}>{int(sums.unmet)} h</b>
               </span>
             </div>
-            <DailyHoursChart data={days} />
+            <DailyHoursChart data={days} holidays={holidays} />
           </>
         )}
         <div className="space-y-2">
@@ -416,7 +417,7 @@ function WhatIf() {
             ) : running ? (
               <div className="space-y-3">
                 <div className="text-muted-foreground flex items-center gap-2 text-[13px]">
-                  <Loader2Icon className="text-primary size-4 animate-spin" /> Solving baseline and scenario MILPs (a few seconds per warehouse)…
+                  <Loader2Icon className="text-brand size-4 animate-spin" /> Solving baseline and scenario MILPs (a few seconds per warehouse)…
                 </div>
                 <ChartSkeleton height={240} />
               </div>

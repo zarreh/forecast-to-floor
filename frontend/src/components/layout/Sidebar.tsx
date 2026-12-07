@@ -3,12 +3,11 @@ import { ExternalLinkIcon } from "lucide-react";
 import { Link, useRouter } from "@/lib/router";
 import { cn } from "@/lib/utils";
 
-import { LogoMark } from "./Logo";
 import { NAV } from "./nav";
 
 export const GITHUB_URL = "https://github.com/zarreh/forecast-to-floor";
 
-/** Full sidebar on large screens, an icon rail on tablets; the same list renders in the mobile drawer. */
+/** Quiet list of pages: a subtle active tint and a primary-coloured bar. Icon rail on tablets; the same list fills the mobile drawer. */
 export function SidebarNav({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
   const { route } = useRouter();
   return (
@@ -23,12 +22,13 @@ export function SidebarNav({ compact = false, onNavigate }: { compact?: boolean;
             aria-current={active ? "page" : undefined}
             title={compact ? item.label : undefined}
             className={cn(
-              "group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] font-medium transition-colors",
+              "group relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors",
               compact && "justify-center px-0",
-              active ? "bg-card text-foreground shadow-card border" : "text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent",
+              active ? "bg-accent text-foreground font-semibold" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground font-medium",
             )}
           >
-            <item.icon className={cn("size-4 shrink-0", active && "text-primary")} />
+            {active && <span aria-hidden className="bg-primary absolute inset-y-1.5 -left-1.5 w-[3px] rounded-full" />}
+            <item.icon className={cn("size-4 shrink-0", active && "text-brand")} />
             {!compact && <span className="truncate">{item.label}</span>}
           </Link>
         );
@@ -40,16 +40,9 @@ export function SidebarNav({ compact = false, onNavigate }: { compact?: boolean;
 export function Sidebar() {
   return (
     <aside className="bg-sidebar hidden shrink-0 flex-col border-r md:flex md:w-16 lg:w-60">
-      <div className="flex h-14 items-center gap-2.5 border-b px-4 md:justify-center lg:justify-start">
-        <LogoMark />
-        <div className="hidden min-w-0 lg:block">
-          <div className="truncate text-[14px] leading-tight font-semibold tracking-tight">Forecast-to-Floor</div>
-          <div className="text-muted-foreground truncate text-[11px] leading-tight">Orders → staffing</div>
-        </div>
-      </div>
       <div className="flex-1 overflow-y-auto p-3">
         <div className="hidden lg:block">
-          <p className="text-muted-foreground mb-2 px-2.5 text-[11px] font-semibold tracking-wider uppercase">Dashboard</p>
+          <p className="text-muted-foreground mb-2 px-2.5 text-[11px] font-semibold tracking-[0.08em] uppercase">Dashboard</p>
           <SidebarNav />
         </div>
         <div className="lg:hidden">

@@ -3,12 +3,10 @@ import { useEffect, useState } from "react";
 
 import { useChat } from "@/components/chat/runtime";
 import { Button } from "@/components/ui/button";
-import { useRouter } from "@/lib/router";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 import { LogoMark } from "./Logo";
-import { NAV } from "./nav";
 import { GITHUB_URL, SidebarNav } from "./Sidebar";
 
 function GitHubIcon({ className }: { className?: string }) {
@@ -19,12 +17,10 @@ function GitHubIcon({ className }: { className?: string }) {
   );
 }
 
-export function TopBar() {
-  const { route } = useRouter();
+export function Header() {
   const { theme, toggle } = useTheme();
   const { open, setOpen, running } = useChat();
   const [menu, setMenu] = useState(false);
-  const page = NAV.find((n) => n.to === route) ?? NAV[0];
 
   useEffect(() => {
     if (!menu) return;
@@ -34,16 +30,17 @@ export function TopBar() {
   }, [menu]);
 
   return (
-    <header className="bg-background/80 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b px-4 backdrop-blur-md md:px-6">
-      <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="Open navigation" onClick={() => setMenu(true)}>
+    <header className="bg-card border-primary relative z-20 flex h-16 shrink-0 items-center gap-3 border-b-[3px] px-4">
+      <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open navigation" onClick={() => setMenu(true)}>
         <MenuIcon />
       </Button>
+      <LogoMark />
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[15px] leading-tight font-semibold tracking-tight">{page?.title}</h1>
-        <p className="text-muted-foreground hidden truncate text-[12px] leading-tight sm:block">{page?.description}</p>
+        <p className="truncate text-lg leading-tight font-semibold">Forecast-to-Floor</p>
+        <p className="text-muted-foreground hidden truncate text-xs sm:block">Daily orders forecast to warehouse staffing, with an AI analyst on the same data</p>
       </div>
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" size="icon-sm" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} onClick={toggle}>
+      <div className="flex items-center gap-1.5">
+        <Button variant="ghost" size="icon" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} onClick={toggle}>
           {theme === "dark" ? <SunIcon /> : <MoonIcon />}
         </Button>
         <a
@@ -51,17 +48,11 @@ export function TopBar() {
           target="_blank"
           rel="noreferrer"
           aria-label="GitHub repository"
-          className="text-muted-foreground hover:bg-muted hover:text-foreground grid size-8 place-items-center rounded-md"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground grid size-9 place-items-center rounded-md"
         >
-          <GitHubIcon className="size-4" />
+          <GitHubIcon className="size-[18px]" />
         </a>
-        <Button
-          variant={open ? "subtle" : "default"}
-          size="sm"
-          className="ms-1"
-          aria-pressed={open}
-          onClick={() => setOpen(!open)}
-        >
+        <Button variant={open ? "outline" : "default"} className="ms-1" aria-pressed={open} onClick={() => setOpen(!open)}>
           <SparklesIcon className={cn(running && "animate-pulse")} />
           <span className="hidden sm:inline">{open ? "Hide analyst" : "Ask the analyst"}</span>
         </Button>
@@ -72,8 +63,8 @@ export function TopBar() {
           <button type="button" aria-label="Close navigation" className="absolute inset-0 bg-black/40" onClick={() => setMenu(false)} />
           <div className="bg-sidebar animate-fade-in-up absolute inset-y-0 left-0 flex w-72 flex-col border-r p-3">
             <div className="mb-3 flex items-center gap-2.5 px-1">
-              <LogoMark />
-              <span className="flex-1 text-[14px] font-semibold">Forecast-to-Floor</span>
+              <LogoMark className="size-8" />
+              <span className="flex-1 text-[15px] font-semibold">Forecast-to-Floor</span>
               <Button variant="ghost" size="icon-sm" aria-label="Close navigation" onClick={() => setMenu(false)}>
                 <XIcon />
               </Button>

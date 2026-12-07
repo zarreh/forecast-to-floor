@@ -9,6 +9,7 @@ import { Kpi } from "@/components/ui/kpi";
 import { ChartSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { Callout, EmptyState, ErrorState } from "@/components/ui/states";
 import type { ForecastRow } from "@/lib/api";
+import { holidaysFromRows } from "@/lib/holidays";
 import { addDays, date, int, pct, splitSetup } from "@/lib/format";
 import { FORECAST_ORIGIN, useActuals, useForecast, useOverview, useWarehouses } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -98,8 +99,6 @@ export function ForecastPage() {
     const out: TimeRow[] = (actuals.data ?? []).map((a) => ({
       date: a.date,
       orders: a.orders,
-      holiday_name: a.holiday_name,
-      holiday_y: a.orders,
     }));
     const fc = forecast.data ?? [];
     // Join the forecast to the last observed day so the two lines meet at the origin.
@@ -107,7 +106,7 @@ export function ForecastPage() {
     if (last && fc.length) {
       last.yhat = last.orders;
     }
-    for (const f of fc) out.push({ date: f.date, yhat: f.yhat, p10: f.p10, p90: f.p90, holiday_name: f.holiday_name, holiday_y: f.yhat });
+    for (const f of fc) out.push({ date: f.date, yhat: f.yhat, p10: f.p10, p90: f.p90, });
     return out;
   }, [actuals.data, forecast.data]);
 
@@ -119,6 +118,7 @@ export function ForecastPage() {
   }, [actuals.data]);
   const hasForecast = (forecast.data?.length ?? 0) > 0;
   const holidays = (forecast.data ?? []).filter((f) => f.holiday_name);
+  const calendar = useMemo(() => [...holidaysFromRows(actuals.data ?? []), ...holidaysFromRows(forecast.data ?? [])], [actuals.data, forecast.data]);
 
   return (
     <PageContainer>
@@ -185,8 +185,7 @@ export function ForecastPage() {
                 ]}
                 band={hasForecast ? { lo: "p10", hi: "p90", label: "P10–P90" } : undefined}
                 marker={{ x: FORECAST_ORIGIN, label: "Forecast origin" }}
-                holidayKey="holiday_name"
-                holidayY="holiday_y"
+                holidays={calendar}
               />
             </>
           )}

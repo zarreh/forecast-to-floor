@@ -178,7 +178,7 @@ function FamilyChart({ data, loading }: { data: Overview | undefined; loading: b
               category="family"
               layout="horizontal-bars"
               height={Math.max(120, rows.length * 40 + 30)}
-              series={[{ key: "wmape", label: "WMAPE", color: "var(--chart-1)", errorKey: "std" }]}
+              series={[{ key: "wmape", label: "WMAPE", color: "var(--chart-muted)", errorKey: "std" }]}
               barColor={(r) => familyColor(String(r.model_type))}
               valueFormatter={(v) => pct(v)}
               axisFormatter={pctAxis}
@@ -210,46 +210,36 @@ export function OverviewPage() {
   const costNote = plan ? eur(plan.expected_cost, { compact: true }) : null;
 
   return (
-    <PageContainer>
-      <section className="bg-card shadow-card relative overflow-hidden rounded-2xl border">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-60 [background:radial-gradient(600px_200px_at_0%_0%,var(--primary-soft),transparent_70%)]"
-        />
-        <div className="relative space-y-5 p-5 md:p-7">
-          <div className="max-w-3xl space-y-2">
-            <span className="bg-primary-soft text-primary inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold">
-              <SparklesIcon className="size-3.5" /> Forecast → Optimize → Explain
+    <PageContainer
+      title="From an orders forecast to people on the floor"
+      intro={
+        <>
+          Rohlik's e-grocery warehouses in Prague, Brno, Budapest, Munich and Frankfurt: forecast daily orders, decide how
+          many people to roster on which shifts, and ask an AI analyst why.
+          {costNote && <> Expected staffing cost for the test period: {costNote}.</>}
+        </>
+      }
+    >
+      <section aria-label="Forecast, optimize, explain" className="grid gap-3 md:grid-cols-3">
+        {STEPS.map((s) => (
+          <Link
+            key={s.n}
+            to={s.to}
+            className="group bg-card shadow-card hover:border-primary/50 flex flex-col gap-2 rounded-xl border p-4 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="bg-primary/10 text-brand grid size-8 place-items-center rounded-lg">
+                <s.icon className="size-4" />
+              </span>
+              <span className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">Step {s.n}</span>
+            </div>
+            <h3 className="text-[15px] font-semibold">{s.title}</h3>
+            <p className="text-muted-foreground text-[13px] leading-relaxed">{s.body}</p>
+            <span className="text-brand mt-auto inline-flex items-center gap-1 pt-1 text-[12.5px] font-medium">
+              {s.cta} <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" />
             </span>
-            <h2 className="text-2xl font-semibold tracking-tight md:text-[28px]">From an orders forecast to people on the floor</h2>
-            <p className="text-muted-foreground text-[14px] leading-relaxed">
-              Rohlik's e-grocery warehouses in Prague, Brno, Budapest, Munich and Frankfurt: forecast daily orders,
-              decide how many people to roster on which shifts, and ask an AI analyst why.
-              {costNote && <> Expected staffing cost for the test period: {costNote}.</>}
-            </p>
-          </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <Link
-                key={s.n}
-                to={s.to}
-                className="group bg-background/60 hover:border-primary/40 flex flex-col gap-2 rounded-xl border p-4 transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="bg-primary text-primary-foreground grid size-8 place-items-center rounded-lg">
-                    <s.icon className="size-4" />
-                  </span>
-                  <span className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">Step {s.n}</span>
-                </div>
-                <h3 className="text-[15px] font-semibold">{s.title}</h3>
-                <p className="text-muted-foreground text-[13px] leading-relaxed">{s.body}</p>
-                <span className="text-primary mt-auto inline-flex items-center gap-1 pt-1 text-[12.5px] font-medium">
-                  {s.cta} <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
+          </Link>
+        ))}
       </section>
 
       {error ? <ErrorState error={error} /> : <Kpis data={data} loading={loading} />}
@@ -284,7 +274,7 @@ export function OverviewPage() {
                   key={q}
                   type="button"
                   onClick={() => ask(q)}
-                  className="bg-subtle hover:border-primary/40 hover:text-primary cursor-pointer rounded-full border px-3 py-1.5 text-left text-[12.5px] transition-colors"
+                  className="bg-subtle hover:border-primary/50 hover:text-brand cursor-pointer rounded-full border px-3 py-1.5 text-left text-[12.5px] transition-colors"
                 >
                   {q}
                 </button>
