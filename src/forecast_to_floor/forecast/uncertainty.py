@@ -83,8 +83,8 @@ def intervals(
     scenarios: pd.DataFrame, quantiles: tuple[float, ...] = (0.1, 0.5, 0.9)
 ) -> pd.DataFrame:
     """Per (warehouse, date) quantiles of scenario orders, as columns ``p10``, ``p50``, ..."""
-    q = scenarios.groupby(["warehouse", "date"])["orders"].quantile(list(quantiles)).unstack()
-    q.columns = [f"p{round(c * 100)}" for c in q.columns]
+    grouped = scenarios.groupby(["warehouse", "date"])["orders"]
+    q = pd.concat({f"p{round(p * 100)}": grouped.quantile(p) for p in quantiles}, axis=1)
     return q.reset_index()
 
 
