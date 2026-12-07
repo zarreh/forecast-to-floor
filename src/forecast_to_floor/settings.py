@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     data_dir: Path = PROJECT_ROOT / "data"
     database_url: str = "postgresql+psycopg://f2f:f2f@localhost:55433/f2f"
     mlflow_tracking_uri: str = "http://localhost:5050"
+    optuna_storage_url: str = "postgresql+psycopg://f2f:f2f@localhost:55433/optuna"
     kaggle_competition: str = "rohlik-orders-forecasting-challenge"
 
     @property

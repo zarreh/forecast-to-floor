@@ -116,6 +116,44 @@ def forecast_backtest(
         )
 
 
+@forecast_app.command("tune")
+def forecast_tune(
+    engine_name: Annotated[str, typer.Argument(help="lightgbm or xgboost")],
+    trials: Annotated[int, typer.Option(help="Number of Optuna trials")] = 40,
+    study: Annotated[str | None, typer.Option(help="Study name (resumes if it exists)")] = None,
+    base_features: Annotated[
+        str | None,
+        typer.Option(help="Fixed feature settings as JSON, e.g. '{\"origin_stride\": 2}'"),
+    ] = None,
+) -> None:
+    """Tune on the tuning origins; writes configs/experiments/r3_tuned_<engine>.yaml."""
+    import json
+    import logging
+
+    from forecast_to_floor.db.engine import get_engine
+    from forecast_to_floor.forecast.backtest import BacktestConfig
+    from forecast_to_floor.forecast.panel import Panel
+    from forecast_to_floor.forecast.tuning import best_spec, tune, write_experiment
+    from forecast_to_floor.settings import PROJECT_ROOT
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    result = tune(
+        engine_name,
+        Panel.from_db(get_engine()),
+        BacktestConfig.from_yaml(),
+        n_trials=trials,
+        storage=get_settings().optuna_storage_url,
+        study_name=study or f"{engine_name}_v1",
+        base_features=json.loads(base_features) if base_features else None,
+    )
+    spec = best_spec(result, engine_name)
+    if base_features:
+        spec["features"] = {**json.loads(base_features), **spec["features"]}
+    path = PROJECT_ROOT / "configs" / "experiments" / f"r3_tuned_{engine_name}.yaml"
+    write_experiment(path, engine_name, spec, result)
+    typer.echo(f"Best tuning WMAPE {result.best_value:.4f}; wrote {path}")
+
+
 @forecast_app.command("ensemble")
 def forecast_ensemble(
     name: Annotated[str, typer.Argument(help="Name of the ensemble setup")],
