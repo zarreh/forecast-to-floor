@@ -1,0 +1,19 @@
+round: r1_families
+description: >
+  Round 1: model families with default settings on the tuning origins. GBMs use the full
+  feature set and the level-normalised (ratio) target; ARIMA, Prophet and TFT use the shared
+  known-ahead regressors.
+split: tuning
+setups:
+  - name: lightgbm
+    type: lightgbm
+  - name: xgboost
+    type: xgboost
+  - name: arima
+    type: arima
+    n_jobs: 7
+  - name: prophet
+    type: prophet
+    n_jobs: 7
+  - name: tft
+    type: tft

@@ -20,6 +20,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import os
 import tempfile
 import time
 import uuid
@@ -108,21 +109,69 @@ class SetupResult:
 
 def evaluate_setup(
     setup: Setup, panel: Panel, cfg: BacktestConfig, split: Split
-) -> tuple[pd.DataFrame, dict[str, pd.DataFrame], dict[str, float], pd.Series | None, float]:
+) -> tuple[pd.DataFrame, pd.Series | None, float]:
     start = time.time()
     result = run_backtest_detailed(
         build_factory(setup.spec), panel, cfg, split=split, n_jobs=setup.n_jobs
     )
-    duration = time.time() - start
-    pred = result.predictions
-    breakdowns = {b: metrics.breakdown(pred, b) for b in BREAKDOWNS}
-    summary = metrics.summarize(pred)
     importance = None
     if result.importance is not None:
         importance = (
             result.importance.groupby("feature")["importance"].mean().sort_values(ascending=False)
         )
-    return pred, breakdowns, summary, importance, duration
+    return result.predictions, importance, time.time() - start
+
+
+def record_result(
+    *,
+    round_name: str,
+    description: str,
+    label: str,
+    model_type: str,
+    split: str,
+    spec: dict[str, Any],
+    pred: pd.DataFrame,
+    importance: pd.Series | None,
+    duration: float,
+    engine: Engine | None,
+    use_mlflow: bool,
+) -> SetupResult:
+    """Score predictions (with breakdown columns) and log them to MLflow and Postgres."""
+    breakdowns = {b: metrics.breakdown(pred, b) for b in BREAKDOWNS}
+    summary = metrics.summarize(pred)
+    run_id = (
+        _log_mlflow(
+            round_name,
+            description,
+            label,
+            model_type,
+            split,
+            spec,
+            pred,
+            breakdowns,
+            summary,
+            importance,
+            duration,
+        )
+        if use_mlflow
+        else uuid.uuid4().hex
+    )
+    if engine is not None:
+        save_backtest(
+            engine,
+            run_id=run_id,
+            round_name=round_name,
+            setup=label,
+            model_type=model_type,
+            split=split,
+            spec=spec,
+            summary=summary,
+            predictions=pred,
+            breakdowns=breakdowns,
+            importance=importance,
+            duration_s=duration,
+        )
+    return SetupResult(label, run_id, summary, pred, breakdowns, importance, duration)
 
 
 def run_experiment(
@@ -140,57 +189,53 @@ def run_experiment(
         if only and setup.spec.label not in only:
             continue
         log.info("Running %s / %s on %s origins", exp.round, setup.spec.label, split)
-        pred, breakdowns, summary, importance, duration = evaluate_setup(setup, panel, cfg, split)
-        run_id = (
-            _log_mlflow(exp, setup, split, pred, breakdowns, summary, importance, duration)
-            if use_mlflow
-            else uuid.uuid4().hex
-        )
-        if engine is not None:
-            save_backtest(
-                engine,
-                run_id=run_id,
+        pred, importance, duration = evaluate_setup(setup, panel, cfg, split)
+        results.append(
+            record_result(
                 round_name=exp.round,
-                setup=setup.spec.label,
+                description=exp.description,
+                label=setup.spec.label,
                 model_type=setup.spec.type,
                 split=split,
                 spec=setup.spec.model_dump(mode="json"),
-                summary=summary,
-                predictions=pred,
-                breakdowns=breakdowns,
+                pred=pred,
                 importance=importance,
-                duration_s=duration,
+                duration=duration,
+                engine=engine,
+                use_mlflow=use_mlflow,
             )
-        results.append(
-            SetupResult(setup.spec.label, run_id, summary, pred, breakdowns, importance, duration)
         )
     return results
 
 
 def _log_mlflow(
-    exp: Experiment,
-    setup: Setup,
+    round_name: str,
+    description: str,
+    label: str,
+    model_type: str,
     split: str,
+    spec: dict[str, Any],
     pred: pd.DataFrame,
     breakdowns: dict[str, pd.DataFrame],
     summary: dict[str, float],
     importance: pd.Series | None,
     duration: float,
 ) -> str:
+    os.environ.setdefault("MLFLOW_SUPPRESS_PRINTING_URL_TO_STDOUT", "true")
+    os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
     import mlflow
 
     from forecast_to_floor.settings import get_settings
 
     mlflow.set_tracking_uri(get_settings().mlflow_tracking_uri)
-    mlflow.set_experiment(f"{MLFLOW_EXPERIMENT_PREFIX}/{exp.round}")
-    spec = setup.spec
-    with mlflow.start_run(run_name=f"{spec.label} [{split}]") as parent:
+    mlflow.set_experiment(f"{MLFLOW_EXPERIMENT_PREFIX}/{round_name}")
+    with mlflow.start_run(run_name=f"{label} [{split}]") as parent:
         mlflow.set_tags(
-            {"round": exp.round, "setup": spec.label, "model_type": spec.type, "split": split}
+            {"round": round_name, "setup": label, "model_type": model_type, "split": split}
         )
-        if exp.description:
-            mlflow.set_tag("mlflow.note.content", exp.description)
-        mlflow.log_params(flatten(spec.model_dump(mode="json")))
+        if description:
+            mlflow.set_tag("mlflow.note.content", description)
+        mlflow.log_params(flatten(spec))
         mlflow.log_metrics({**summary, "duration_s": duration})
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -198,7 +243,7 @@ def _log_mlflow(
                 frame.to_csv(folder / f"breakdown_{name}.csv", index=False)
             if importance is not None:
                 importance.rename("importance").to_csv(folder / "feature_importance.csv")
-            (folder / "spec.yaml").write_text(yaml.safe_dump(spec.model_dump(mode="json")))
+            (folder / "spec.yaml").write_text(yaml.safe_dump(spec))
             mlflow.log_artifacts(str(folder))
         for _, grp in pred.groupby("origin"):
             day = grp["origin"].iloc[0].date().isoformat()

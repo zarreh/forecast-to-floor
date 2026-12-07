@@ -116,6 +116,36 @@ def forecast_backtest(
         )
 
 
+@forecast_app.command("ensemble")
+def forecast_ensemble(
+    name: Annotated[str, typer.Argument(help="Name of the ensemble setup")],
+    member: Annotated[list[str], typer.Option(help="Member as round:setup (repeat)")],
+    method: Annotated[str, typer.Option(help="mean, inverse_wmape or optimized")] = "optimized",
+    round_name: Annotated[str, typer.Option("--round")] = "r4_ensembles",
+    mlflow: Annotated[bool, typer.Option(help="Log runs to MLflow")] = True,
+) -> None:
+    """Combine stored backtests; tuning is scored leave-one-origin-out."""
+    from forecast_to_floor.db.engine import get_engine
+    from forecast_to_floor.forecast.ensemble import run_ensemble
+    from forecast_to_floor.forecast.panel import Panel
+
+    engine = get_engine()
+    summaries = run_ensemble(
+        engine,
+        Panel.from_db(engine).calendar,
+        name,
+        member,
+        method,  # type: ignore[arg-type]
+        round_name=round_name,
+        use_mlflow=mlflow,
+    )
+    for split, s in summaries.items():
+        typer.echo(
+            f"{name} [{split}] wmape {s['wmape_mean']:.4f} ± {s['wmape_std']:.4f}  "
+            f"worst {s['wmape_worst']:.4f}  bias {s['bias_mean']:+.4f}"
+        )
+
+
 @forecast_app.command("leaderboard")
 def forecast_leaderboard(
     round_name: Annotated[str | None, typer.Option("--round", help="Filter by round")] = None,

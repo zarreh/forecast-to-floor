@@ -1,0 +1,52 @@
+round: r2_ablations
+description: >
+  Round 2: one-factor-at-a-time ablations on LightGBM (target transform, objective and
+  weighting, feature groups, training-row sampling, recency). Every setup changes exactly one
+  thing relative to `ref`, which equals the Round 1 LightGBM.
+split: tuning
+base:
+  type: lightgbm
+setups:
+  - name: ref
+
+  # Target transform
+  - name: target_log_ratio
+    features: {target: log_ratio}
+  - name: target_raw
+    features: {target: raw}
+  - name: target_log
+    features: {target: log}
+
+  # Objective / weighting (L1 + level weights minimises WMAPE directly)
+  - name: l1_level_weighted
+    params: {objective: l1, weight_by_level: true}
+  - name: l2_level_weighted
+    params: {weight_by_level: true}
+  - name: huber
+    params: {objective: huber, alpha: 0.1}
+
+  # Feature groups
+  - name: no_yoy
+    features: {groups: [calendar, holiday, history, user_activity, static]}
+  - name: no_user_activity
+    features: {groups: [calendar, holiday, history, yoy, static]}
+  - name: no_holiday
+    features: {groups: [calendar, history, yoy, user_activity, static]}
+  - name: no_history
+    features: {groups: [calendar, holiday, yoy, user_activity, static]}
+  - name: no_static
+    features: {groups: [calendar, holiday, history, yoy, user_activity]}
+
+  # Training rows
+  - name: stride_1
+    features: {origin_stride: 1}
+  - name: stride_7
+    features: {origin_stride: 7}
+  - name: window_730d
+    features: {train_window_days: 730}
+  - name: recency_hl365
+    features: {recency_halflife_days: 365}
+  - name: keep_disrupted
+    features: {drop_disrupted_targets: false}
+  - name: level_window_28
+    features: {level_window: 28}
