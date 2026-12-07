@@ -28,6 +28,7 @@ make install   # deps + git hooks
 make check     # lint, type-check, unit tests
 make up        # Postgres on :55433, MLflow UI on http://localhost:5050
 make data      # Kaggle API (needs ~/.kaggle/kaggle.json), or: make data DATA_FROM=<dir with CSVs>
+make db        # Alembic migrations + load raw/core schemas
 ```
 
 ## Configuration
