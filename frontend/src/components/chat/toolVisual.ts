@@ -21,6 +21,8 @@ export type Visual =
       series: VisualSeries[];
       band?: { lo: string; hi: string };
       holidayKey?: string;
+      /** Warehouse the series belongs to, when known: lets the chart look up its holidays. */
+      warehouse?: string;
       /** The first series is observed data (drawn solid, neutral colour). */
       actualFirst?: boolean;
     }
@@ -141,7 +143,7 @@ function titleFor(tool: string, p: Payload): string {
   }
 }
 
-export function toVisual(toolName: string, result: unknown): Visual | null {
+export function toVisual(toolName: string, result: unknown, args?: unknown): Visual | null {
   const p = parsePayload(result);
   if (!p) return null;
   const title = titleFor(toolName, p);
@@ -167,6 +169,7 @@ export function toVisual(toolName: string, result: unknown): Visual | null {
         x,
         series: keys.map((k) => ({ key: k, label: humanize(k) })),
         holidayKey: rows.some((r) => r.holiday_name) ? "holiday_name" : undefined,
+        warehouse: str(p.warehouse),
         actualFirst: true,
       };
     }
@@ -184,6 +187,7 @@ export function toVisual(toolName: string, result: unknown): Visual | null {
         series: (ys.length ? ys : ["yhat"]).map((k) => ({ key: k, label: k === "yhat" ? "Forecast" : humanize(k) })),
         band: band.length === 2 ? { lo: band[0] as string, hi: band[1] as string } : undefined,
         holidayKey: rows.some((r) => r.holiday_name) ? "holiday_name" : undefined,
+        warehouse: str(p.warehouse),
       };
     }
     case "backtest": {
@@ -200,6 +204,7 @@ export function toVisual(toolName: string, result: unknown): Visual | null {
         rows: wide.rows.map((r) => ({ ...r, __actual: actualByX.get(String(r[x])) ?? null })),
         x,
         series: [{ key: "__actual", label: "Actual" }, ...wide.columns.map((c) => ({ key: c, label: labels[c] ?? c }))],
+        warehouse: args && typeof args === "object" ? str((args as Record<string, unknown>).warehouse) : undefined,
         actualFirst: true,
       };
     }

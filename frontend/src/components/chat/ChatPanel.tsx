@@ -24,7 +24,7 @@ export function ChatPanel() {
       )}
     >
       <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
-        <span className="bg-primary-soft text-primary grid size-7 place-items-center rounded-lg">
+        <span className="bg-primary-soft text-brand grid size-7 place-items-center rounded-lg">
           <SparklesIcon className="size-4" />
         </span>
         <div className="min-w-0 flex-1">

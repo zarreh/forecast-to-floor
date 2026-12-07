@@ -8,9 +8,21 @@ import {
   useAui,
   useAuiState,
 } from "@assistant-ui/react";
-import { ArrowDownIcon, ArrowUpIcon, SparklesIcon, SquareIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  BrainCircuitIcon,
+  DatabaseIcon,
+  type LucideIcon,
+  SquareIcon,
+  TrendingUpIcon,
+  TriangleAlertIcon,
+  UsersIcon,
+} from "lucide-react";
 import { useMemo } from "react";
 
+import { LogoMark } from "@/components/layout/Logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -19,12 +31,34 @@ import { Step, Steps } from "./Steps";
 import { ToolVisual } from "./ToolVisual";
 import { toVisual, type Visual } from "./toolVisual";
 
-export const SUGGESTED_QUESTIONS = [
-  "Which model family won the backtests?",
-  "How do LightGBM and TFT compare on holidays?",
-  "What does the forecast look like for Munich?",
-  "What happens to staffing cost if demand is 10% higher in Prague?",
+export const TOPICS: { title: string; Icon: LucideIcon; questions: string[] }[] = [
+  {
+    title: "Forecasts",
+    Icon: TrendingUpIcon,
+    questions: ["What does the forecast look like for Munich?", "Which warehouse has the highest forecast in the test period?"],
+  },
+  {
+    title: "Model comparison",
+    Icon: BrainCircuitIcon,
+    questions: ["Which model family won the backtests?", "How do LightGBM and TFT compare on holidays?"],
+  },
+  {
+    title: "Staffing",
+    Icon: UsersIcon,
+    questions: [
+      "What happens to staffing cost if demand is 10% higher in Prague?",
+      "Is the stochastic staffing plan cheaper than the deterministic one?",
+    ],
+  },
+  {
+    title: "Explore the data",
+    Icon: DatabaseIcon,
+    questions: ["How have daily orders in Prague trended over the last 90 days?", "Which warehouses are open on Sundays?"],
+  },
 ];
+
+/** One question per topic, for the Overview's quick-ask list. */
+export const SUGGESTED_QUESTIONS = TOPICS.map((t) => t.questions[0] as string);
 
 const isNewChat = (s: AssistantState) => s.thread.messages.length === 0 && !s.thread.isLoading;
 const isHistoryLoading = (s: AssistantState) => s.thread.messages.length === 0 && s.thread.isLoading;
@@ -34,28 +68,36 @@ const toSteps = groupPartByType({ "tool-call": ["group-steps"] });
 function Welcome() {
   const aui = useAui();
   return (
-    <div className="animate-fade-in-up flex flex-col gap-5 py-6">
-      <div className="space-y-2">
-        <span className="bg-primary-soft text-primary grid size-10 place-items-center rounded-xl">
-          <SparklesIcon className="size-5" />
-        </span>
+    <div className="animate-fade-in-up flex flex-col gap-3 py-4">
+      <div className="flex flex-col items-center text-center">
+        <LogoMark className="mb-2 size-10" />
         <h2 className="text-lg font-semibold tracking-tight">Floor Analyst</h2>
-        <p className="text-muted-foreground text-[13.5px] leading-relaxed">
-          Ask about order history, the backtests, the test-period forecast or the staffing plans. Every number comes
-          from a tool call on the project database, shown inline as a table or chart.
+        <p className="text-muted-foreground mt-1 text-[12.5px] leading-relaxed">
+          Ask about orders, backtests, the forecast or staffing plans. Every number comes from a tool call on the project
+          database, shown as a chart or table.
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">Try asking</p>
-        {SUGGESTED_QUESTIONS.map((q) => (
-          <button
-            key={q}
-            type="button"
-            onClick={() => aui.thread().append(q)}
-            className="bg-card hover:border-primary/40 hover:bg-primary-soft/40 cursor-pointer rounded-lg border px-3 py-2.5 text-left text-[13px] shadow-card transition-colors"
-          >
-            {q}
-          </button>
+        {TOPICS.map(({ title, Icon, questions }) => (
+          <section key={title} className="bg-card shadow-card rounded-xl border p-2">
+            <h3 className="mb-1 flex items-center gap-2 px-1.5 pt-0.5 text-[13px] font-semibold">
+              <span className="bg-primary/10 text-brand grid size-6 place-items-center rounded-md">
+                <Icon className="size-3.5" />
+              </span>
+              {title}
+            </h3>
+            {questions.map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => aui.thread().append(q)}
+                className="hover:bg-accent group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-start text-[12.5px] transition-colors"
+              >
+                {q}
+                <ArrowRightIcon className="text-muted-foreground size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+              </button>
+            ))}
+          </section>
         ))}
       </div>
     </div>
@@ -80,7 +122,7 @@ function HistorySkeleton() {
 function UserMessage() {
   return (
     <MessagePrimitive.Root className="animate-fade-in-up flex justify-end">
-      <div className="bg-primary text-primary-foreground max-w-[85%] rounded-2xl rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed break-words shadow-card">
+      <div className="bg-primary text-primary-foreground max-w-[85%] rounded-2xl rounded-br-sm px-3.5 py-2 text-[13.5px] leading-relaxed break-words shadow-card">
         <MessagePrimitive.Parts />
       </div>
     </MessagePrimitive.Root>
@@ -94,7 +136,7 @@ function Visuals() {
     const out: { id: string; visual: Visual }[] = [];
     for (const part of content) {
       if (part.type !== "tool-call" || part.result === undefined) continue;
-      const visual = toVisual(part.toolName, part.result);
+      const visual = toVisual(part.toolName, part.result, part.args);
       if (visual) out.push({ id: part.toolCallId, visual });
     }
     return out;

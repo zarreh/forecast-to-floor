@@ -46,7 +46,7 @@ export function Step({ toolName, status, isError }: { toolName: string; status: 
     <li className="relative flex items-center gap-2.5">
       <span className="bg-card relative z-10 grid size-6 shrink-0 place-items-center rounded-full border">
         {running ? (
-          <Loader2Icon className="text-primary size-3.5 animate-spin motion-reduce:animate-none" />
+          <Loader2Icon className="text-brand size-3.5 animate-spin motion-reduce:animate-none" />
         ) : (
           <Icon className={cn("size-3.5", isError ? "text-danger" : "text-muted-foreground")} />
         )}
@@ -82,7 +82,7 @@ export function Steps({ count, children }: { count: number; children: ReactNode 
         className="text-muted-foreground flex w-full cursor-pointer items-center gap-2 select-none"
       >
         {running ? (
-          <Loader2Icon className="text-primary size-3.5 animate-spin motion-reduce:animate-none" />
+          <Loader2Icon className="text-brand size-3.5 animate-spin motion-reduce:animate-none" />
         ) : (
           <CheckIcon className="text-success size-3.5" />
         )}

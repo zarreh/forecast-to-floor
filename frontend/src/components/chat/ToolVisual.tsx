@@ -1,12 +1,14 @@
 import { AlertTriangleIcon, ChevronDownIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { BarsChart } from "@/components/charts/BarsChart";
 import { TimeChart } from "@/components/charts/TimeChart";
 import { CostBars } from "@/components/staffing/CostBars";
 import { WhatIfResultView } from "@/components/staffing/WhatIfResultView";
 import { cell, eur, humanize, int, pct, pctAxis, splitSetup } from "@/lib/format";
+import { holidaysFromRows } from "@/lib/holidays";
 import { familyColor, familyLabel, familyOf, seriesColor } from "@/lib/palette";
+import { useHolidays } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import type { Row, Visual } from "./toolVisual";
@@ -70,7 +72,7 @@ export function MiniTable({ rows, columns: all, total }: { rows: readonly Row[];
             <button
               type="button"
               onClick={() => setShown((s) => s + PAGE * 2)}
-              className="text-primary inline-flex cursor-pointer items-center gap-1 font-medium"
+              className="text-brand inline-flex cursor-pointer items-center gap-1 font-medium"
             >
               Show more <ChevronDownIcon className="size-3.5" />
             </button>
@@ -91,34 +93,8 @@ function Body({ visual }: { visual: Visual }) {
       ) : (
         <p className="text-muted-foreground px-3 py-3 text-[12px]">No rows.</p>
       );
-    case "line": {
-      const isForecast = !!visual.band;
-      return (
-        <div className="px-2 pt-2 pb-1">
-          <TimeChart
-            height={190}
-            data={visual.rows}
-            x={visual.x}
-            series={visual.series.map((s, i) => ({
-              key: s.key,
-              label: s.label,
-              color:
-                visual.actualFirst && i === 0
-                  ? "var(--chart-actual)"
-                  : isForecast
-                    ? "var(--chart-forecast)"
-                    : visual.actualFirst
-                      ? familyColorOrSeries(s.key, i - 1)
-                      : seriesColor(i),
-              width: visual.actualFirst && i === 0 ? 1.5 : 1.75,
-            }))}
-            band={visual.band ? { ...visual.band, label: "80% interval" } : undefined}
-            holidayKey={visual.holidayKey}
-            holidayY={visual.holidayKey ? visual.series[0]?.key : undefined}
-          />
-        </div>
-      );
-    }
+    case "line":
+      return <LineBody visual={visual} />;
     case "bars": {
       const fmt = visual.format === "pct" ? (v: number) => pct(v, visual.horizontal ? 1 : 2) : (v: number) => int(v);
       const single = visual.series.length === 1;
@@ -170,6 +146,37 @@ function Body({ visual }: { visual: Visual }) {
         </div>
       );
   }
+}
+
+function LineBody({ visual }: { visual: Extract<Visual, { type: "line" }> }) {
+  const isForecast = !!visual.band;
+  const xs = visual.rows.map((r) => String(r[visual.x] ?? "")).filter((v) => /^\d{4}-\d{2}-\d{2}/.test(v)).sort();
+  const own = useMemo(() => (visual.holidayKey ? holidaysFromRows(visual.rows, visual.x, visual.holidayKey) : []), [visual]);
+  const looked = useHolidays(visual.warehouse, xs[0], xs[xs.length - 1], !visual.holidayKey && !!visual.warehouse && xs.length > 0);
+  return (
+    <div className="px-2 pt-2 pb-1">
+      <TimeChart
+        height={190}
+        data={visual.rows}
+        x={visual.x}
+        series={visual.series.map((s, i) => ({
+          key: s.key,
+          label: s.label,
+          color:
+            visual.actualFirst && i === 0
+              ? "var(--chart-actual)"
+              : isForecast
+                ? "var(--chart-forecast)"
+                : visual.actualFirst
+                  ? familyColorOrSeries(s.key, i - 1)
+                  : seriesColor(i),
+          width: visual.actualFirst && i === 0 ? 1.5 : 1.75,
+        }))}
+        band={visual.band ? { ...visual.band, label: "80% interval" } : undefined}
+        holidays={visual.holidayKey ? own : looked}
+      />
+    </div>
+  );
 }
 
 function familyColorOrSeries(key: string, i: number): string {
