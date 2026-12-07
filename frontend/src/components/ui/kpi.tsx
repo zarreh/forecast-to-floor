@@ -31,9 +31,9 @@ export function Kpi({
 }) {
   return (
     <div className={cn("bg-card shadow-card flex min-w-0 flex-col gap-1.5 rounded-xl border px-4 py-3.5", className)}>
-      <div className="text-muted-foreground flex items-center gap-1.5 text-[12px] font-medium">
+      <div className="text-muted-foreground flex items-start gap-1.5 text-[11px] font-semibold tracking-[0.06em] uppercase">
         {Icon && <Icon className="size-3.5" />}
-        <span className="truncate">{label}</span>
+        <span className="leading-snug">{label}</span>
       </div>
       {loading ? (
         <Skeleton className="h-7 w-24" />
@@ -47,11 +47,11 @@ export function Kpi({
         </div>
       ) : (
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span className="text-2xl font-semibold tracking-tight tabular-nums">{value}</span>
+          <span className="text-2xl font-bold tracking-tight tabular-nums">{value}</span>
           {delta !== undefined && delta !== null && (
             <span
               className={cn(
-                "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+                "rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
                 deltaTone === "good" && "bg-success-soft text-success",
                 deltaTone === "bad" && "bg-danger-soft text-danger",
                 deltaTone === "neutral" && "bg-muted text-muted-foreground",

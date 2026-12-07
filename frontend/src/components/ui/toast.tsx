@@ -36,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {t.tone === "error" ? (
               <AlertTriangleIcon className="text-danger mt-0.5 size-4 shrink-0" />
             ) : (
-              <InfoIcon className="text-primary mt-0.5 size-4 shrink-0" />
+              <InfoIcon className="text-brand mt-0.5 size-4 shrink-0" />
             )}
             <div className="min-w-0 flex-1">
               <p className="font-medium">{t.title}</p>

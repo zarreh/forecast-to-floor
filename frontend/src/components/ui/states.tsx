@@ -74,7 +74,7 @@ export function Callout({
         className,
       )}
     >
-      <Icon className={cn("mt-0.5 size-4 shrink-0", tone === "warning" ? "text-warning" : tone === "primary" ? "text-primary" : "")} />
+      <Icon className={cn("mt-0.5 size-4 shrink-0", tone === "warning" ? "text-warning" : tone === "primary" ? "text-brand" : "")} />
       <div className="min-w-0">{children}</div>
     </div>
   );

@@ -82,7 +82,7 @@ export function Select<T extends string>({
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value as T)}
-          className="bg-card hover:border-border-strong h-8 max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-md border py-0 ps-2.5 pe-8 text-[13px] font-medium shadow-card"
+          className="bg-card border-input hover:border-border-strong h-8 max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-md border py-0 ps-2.5 pe-8 text-[13px] font-medium shadow-card"
         >
           {groups.length > 1
             ? groups.map((g) => (
@@ -239,7 +239,7 @@ export function Chips({
             className={cn(
               "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors",
               on
-                ? "border-primary/40 bg-primary-soft text-primary"
+                ? "border-primary/40 bg-primary-soft text-brand"
                 : "bg-card text-muted-foreground hover:text-foreground hover:border-border-strong",
             )}
           >
@@ -317,7 +317,7 @@ export function Slider({
         <label htmlFor={id} className="text-[13px] font-medium">
           {label}
         </label>
-        <span className={cn("text-[13px] font-semibold tabular-nums", changed ? "text-primary" : "text-muted-foreground")}>
+        <span className={cn("text-[13px] font-semibold tabular-nums", changed ? "text-brand" : "text-muted-foreground")}>
           {format(value)}
         </span>
       </div>

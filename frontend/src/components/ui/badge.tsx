@@ -6,7 +6,7 @@ import { familyColor, familyLabel } from "@/lib/palette";
 type Tone = "neutral" | "primary" | "success" | "warning" | "danger";
 const TONES: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground",
-  primary: "bg-primary-soft text-primary",
+  primary: "bg-primary-soft text-brand",
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",
@@ -16,7 +16,7 @@ export function Badge({ className, tone = "neutral", ...props }: HTMLAttributes<
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] leading-4 font-semibold whitespace-nowrap",
         TONES[tone],
         className,
       )}

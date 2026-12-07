@@ -21,7 +21,7 @@ const components = memoizeMarkdownComponents({
   h3: ({ className, ...p }) => <h3 className={cn("mt-3 mb-1.5 text-sm font-semibold first:mt-0", className)} {...p} />,
   p: ({ className, ...p }) => <p className={cn("my-2.5 leading-relaxed first:mt-0 last:mb-0", className)} {...p} />,
   a: ({ className, ...p }) => (
-    <a className={cn("text-primary underline underline-offset-2", className)} target="_blank" rel="noreferrer" {...p} />
+    <a className={cn("text-brand underline underline-offset-2", className)} target="_blank" rel="noreferrer" {...p} />
   ),
   ul: ({ className, ...p }) => <ul className={cn("marker:text-muted-foreground my-2.5 ms-5 list-disc [&>li]:mt-1", className)} {...p} />,
   ol: ({ className, ...p }) => <ol className={cn("marker:text-muted-foreground my-2.5 ms-5 list-decimal [&>li]:mt-1", className)} {...p} />,

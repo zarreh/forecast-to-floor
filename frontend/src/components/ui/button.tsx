@@ -7,9 +7,9 @@ type Size = "sm" | "md" | "icon" | "icon-sm";
 
 const VARIANTS: Record<Variant, string> = {
   default: "bg-primary text-primary-foreground shadow-card hover:bg-primary/90",
-  outline: "border bg-card text-foreground shadow-card hover:bg-muted",
-  ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
-  subtle: "bg-muted text-foreground hover:bg-border",
+  outline: "border border-input bg-card text-foreground shadow-card hover:bg-accent",
+  ghost: "text-muted-foreground hover:bg-accent hover:text-foreground",
+  subtle: "bg-accent text-foreground hover:bg-border",
   danger: "bg-danger text-white hover:bg-danger/90",
 };
 
