@@ -1,0 +1,75 @@
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
+import { compact, date as fmtDate, hours, weekday } from "@/lib/format";
+
+import { AXIS, ChartTooltip, GRID, Legend, MARGIN, type TooltipItem } from "./common";
+
+export interface DailyHours {
+  date: string;
+  required: number;
+  rostered: number;
+  overtime: number;
+  temp: number;
+  unmet: number;
+}
+
+const STACK = [
+  { key: "rostered", label: "Rostered (permanent)", color: "var(--cost-roster)" },
+  { key: "overtime", label: "Overtime", color: "var(--cost-overtime)" },
+  { key: "temp", label: "Temps", color: "var(--cost-temp)" },
+  { key: "unmet", label: "Unmet", color: "var(--cost-unmet)" },
+] as const;
+
+/** How each day's required hours are covered: stacked sources against the required line. */
+export function DailyHoursChart({ data, height = 300 }: { data: readonly DailyHours[]; height?: number }) {
+  return (
+    <div className="space-y-3">
+      <Legend
+        items={[
+          ...STACK.map((s) => ({ label: s.label, color: s.color })),
+          { label: "Required", color: "var(--chart-actual)", kind: "line" as const },
+        ]}
+      />
+      <div style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data as DailyHours[]} margin={MARGIN} barCategoryGap="12%">
+            <CartesianGrid {...GRID} />
+            <XAxis dataKey="date" {...AXIS} minTickGap={24} tickFormatter={(v: string) => fmtDate(v, "short")} />
+            <YAxis {...AXIS} width={48} tickFormatter={(v: number) => compact(v)} />
+            <Tooltip
+              cursor={{ fill: "var(--muted)", opacity: 0.6 }}
+              content={(p) => (
+                <ChartTooltip
+                  active={p.active}
+                  payload={p.payload as readonly TooltipItem[] | undefined}
+                  label={p.label}
+                  labelFormatter={(l) => `${weekday(String(l))} ${fmtDate(String(l))}`}
+                  valueFormatter={(v) => (typeof v === "number" ? hours(v) : String(v))}
+                />
+              )}
+            />
+            {STACK.map((s, i) => (
+              <Bar
+                key={s.key}
+                dataKey={s.key}
+                name={s.label}
+                stackId="h"
+                fill={s.color}
+                isAnimationActive={false}
+                radius={i === STACK.length - 1 ? [2, 2, 0, 0] : 0}
+              />
+            ))}
+            <Line
+              dataKey="required"
+              name="Required"
+              stroke="var(--chart-actual)"
+              strokeWidth={1.75}
+              dot={false}
+              isAnimationActive={false}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
