@@ -1,0 +1,41 @@
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from forecast_to_floor.api.ratelimit import RateLimiter
+
+
+def test_rate_limiter_minute_day_and_budget() -> None:
+    limiter = RateLimiter(per_minute=2, per_day=3, daily_total=4)
+    limiter.check("a", now=0)
+    limiter.check("a", now=1)
+    with pytest.raises(HTTPException, match="wait a minute"):
+        limiter.check("a", now=2)
+    limiter.check("a", now=70)
+    with pytest.raises(HTTPException, match="Daily limit"):
+        limiter.check("a", now=200)
+    limiter.check("b", now=200)
+    with pytest.raises(HTTPException, match="budget"):
+        limiter.check("c", now=201)
+    limiter.check("c", now=86_401)  # window rolled over
+
+
+@pytest.mark.db
+def test_data_endpoints() -> None:
+    from forecast_to_floor.api.server import create_app
+
+    client = TestClient(create_app(with_agent=False))
+    assert client.get("/api/health").json() == {"status": "ok"}
+    assert len(client.get("/api/warehouses").json()) == 7
+    board = client.get("/api/leaderboard", params={"best_per_model_type": True}).json()
+    assert board and "wmape_mean" in board[0]
+    bad = client.get("/api/compare", params={"setups": ["nocolon"], "breakdown": "warehouse"})
+    assert bad.status_code == 422
+    rows = client.get("/api/actuals", params={"warehouse": "Brno_1", "start": "2024-03-01"}).json()
+    assert rows[0]["date"] == "2024-03-01"
+    overview = client.get("/api/overview").json()
+    assert {"best_by_family", "warehouses", "final_run"} <= set(overview)
+    whatif = client.post(
+        "/api/staffing/what-if", json={"warehouses": ["Brno_1"], "demand_multiplier": 9}
+    )
+    assert whatif.status_code in (409, 422)

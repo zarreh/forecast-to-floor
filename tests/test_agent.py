@@ -42,3 +42,18 @@ def test_tools_return_json_payloads() -> None:
         tools["run_sql"].invoke({"query": "SELECT warehouse FROM core.warehouse ORDER BY 1"})
     )
     assert ok["rows"][0]["warehouse"] == "Brno_1"
+
+
+@pytest.mark.db
+def test_setup_names_resolve_to_labels() -> None:
+    from forecast_to_floor import repository as repo
+    from forecast_to_floor.db.engine import get_engine
+
+    engine = get_engine()
+    best_lgbm = repo.leaderboard(engine, model_type="lightgbm", limit=1)["setup"].iloc[0]
+    assert repo.resolve_setups(engine, ["lightgbm", "r1_families:tft"]) == [
+        best_lgbm,
+        "r1_families:tft",
+    ]
+    with pytest.raises(repo.UnknownSetupError, match="families"):
+        repo.resolve_setups(engine, ["random_forest"])

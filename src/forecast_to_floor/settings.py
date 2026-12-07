@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     agent_max_model_calls: int = 10
     agent_max_tool_calls: int = 12
+    agent_max_question_chars: int = 1000
+
+    # Public demo protection
+    trust_proxy_headers: bool = False
+    agent_rate_per_minute: int = 6
+    agent_rate_per_day: int = 60
+    agent_daily_budget: int = 800
+    whatif_rate_per_minute: int = 20
+    whatif_rate_per_day: int = 300
 
     @property
     def raw_dir(self) -> Path:

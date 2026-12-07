@@ -112,10 +112,15 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         breakdown: Literal["warehouse", "horizon_week", "dow", "day_type", "origin", "month"],
         split: Literal["tuning", "confirm"] = "tuning",
     ) -> str:
-        """Compare WMAPE and bias of 1-6 setups ('round:setup', see the leaderboard) by a
-        breakdown: warehouse, horizon_week (1-9), dow, day_type (holiday, pre_holiday, ...),
-        origin or month."""
-        df = repo.model_breakdown(engine, setups[:6], breakdown, split)
+        """Compare WMAPE and bias of 1-6 setups by a breakdown: warehouse, horizon_week (1-9),
+        dow, day_type (holiday, pre_holiday, post_holiday, shops_closed, regular), origin or
+        month. A setup is a model family ('lightgbm', 'xgboost', 'arima', 'prophet', 'tft',
+        'ensemble': its best run) or an exact 'round:setup' label from the leaderboard."""
+        try:
+            labels = repo.resolve_setups(engine, setups[:6], split)
+        except repo.UnknownSetupError as exc:
+            return _payload("error", message=str(exc))
+        df = repo.model_breakdown(engine, labels, breakdown, split)
         return _payload("grouped_bar", df, x="key", y="wmape", series="setup", breakdown=breakdown)
 
     @tool
@@ -125,15 +130,26 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         warehouse: str,
         split: Literal["tuning", "confirm"] = "tuning",
     ) -> str:
-        """Forecast vs actual orders for one backtest window (origin date, see the leaderboard
-        breakdown by origin) and one warehouse, for 1-4 setups."""
-        df = repo.backtest_series(engine, setups[:4], origin, warehouse, split)
+        """Forecast vs actual orders for one backtest window and one warehouse, for 1-4 setups
+        (model families or 'round:setup' labels). Tuning origins: 2022-03-15, 2022-05-15,
+        2022-09-15, 2022-11-15, 2023-05-15, 2023-07-15, 2023-09-15; confirm origins: 2023-03-15,
+        2023-11-15, 2024-01-14. Each window covers the 61 days after the origin."""
+        try:
+            labels = repo.resolve_setups(engine, setups[:4], split)
+        except repo.UnknownSetupError as exc:
+            return _payload("error", message=str(exc))
+        df = repo.backtest_series(engine, labels, origin, warehouse, split)
         return _payload("backtest", df, x="date", y="yhat", actual="y", series="setup")
 
     @tool
     def get_feature_importance(setup: str, top: int = 15) -> str:
-        """Gain-based feature importance (share of total) of a tree model setup ('round:setup')."""
-        df = repo.feature_importance(engine, setup, min(top, 40))
+        """Gain-based feature importance (share of total) of a tree model: 'lightgbm',
+        'xgboost' (best run) or a 'round:setup' label."""
+        try:
+            (label,) = repo.resolve_setups(engine, [setup])
+        except repo.UnknownSetupError as exc:
+            return _payload("error", message=str(exc))
+        df = repo.feature_importance(engine, label, min(top, 40))
         return _payload("bar", df, x="feature", y="importance")
 
     @tool

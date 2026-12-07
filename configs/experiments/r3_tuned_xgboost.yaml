@@ -1,0 +1,23 @@
+round: r3_tuned_xgboost
+description: 'Round 3: best xgboost setup from Optuna study ''xgboost_v1'' (40 trials,
+  tuning WMAPE 0.0544).'
+split: tuning
+setups:
+- name: xgboost_tuned
+  type: xgboost
+  params:
+    learning_rate: 0.0553181474859379
+    n_estimators: 3000
+    max_depth: 5
+    min_child_weight: 135.63138762627048
+    subsample: 0.921403793445098
+    colsample_bytree: 0.9284917497903249
+    reg_lambda: 4.341245759027455
+    reg_alpha: 0.890410613813928
+    objective: reg:squarederror
+    weight_by_level: false
+  features:
+    target: log_ratio
+    recency_halflife_days: null
+    origin_stride: 10
+    level_window: 14

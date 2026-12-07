@@ -6,7 +6,9 @@ readme = "README.md"
 authors = [{ name = "Ali Zarreh", email = "alireza.zarreh@gmail.com" }]
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "ag-ui-langgraph>=0.1.0",
     "alembic>=1.20.1",
+    "fastapi>=0.165.2",
     "highspy>=1.16.1",
     "joblib>=1.6.0",
     "kaggle>=2.2.5",
@@ -14,9 +16,10 @@ dependencies = [
     "langchain-ollama>=1.2.0",
     "langchain-openai>=1.8.8",
     "langgraph>=1.2.25",
+    "langgraph-checkpoint-postgres>=3.2.1",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
-    "psycopg[binary]>=3.3.9",
+    "psycopg[binary,pool]>=3.3.9",
     "pyarrow>=26.0.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -27,6 +30,7 @@ dependencies = [
     "sqlalchemy>=2.1.10",
     "sqlglot>=30.38.0",
     "typer>=0.29.3",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [project.scripts]

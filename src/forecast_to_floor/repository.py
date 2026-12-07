@@ -29,6 +29,47 @@ def split_label(label: str) -> tuple[str, str]:
     return round_name, setup
 
 
+class UnknownSetupError(ValueError):
+    """A setup name that matches no stored backtest."""
+
+
+def resolve_setups(engine: Engine, names: list[str], split: str = "tuning") -> list[str]:
+    """Map loose names to ``round:setup`` labels.
+
+    Accepts an exact ``round:setup``, a model family (``lightgbm``, ``xgboost``, ``arima``,
+    ``prophet``, ``tft``, ``ensemble``: its best run) or a bare setup name (latest round wins).
+    """
+    runs = _read(
+        engine,
+        """
+        SELECT round, setup, model_type, wmape_mean, created_at FROM forecast.backtest_run
+        WHERE split = :split ORDER BY wmape_mean
+        """,
+        split=split,
+    )
+    runs["label"] = runs["round"] + ":" + runs["setup"]
+    out = []
+    for raw in names:
+        name = raw.strip()
+        if name in set(runs["label"]):
+            out.append(name)
+            continue
+        by_type = runs[runs["model_type"] == name.lower()]
+        if not by_type.empty:
+            out.append(str(by_type["label"].iloc[0]))
+            continue
+        by_setup = runs[runs["setup"] == name].sort_values("created_at")
+        if not by_setup.empty:
+            out.append(str(by_setup["label"].iloc[-1]))
+            continue
+        families = sorted(runs["model_type"].unique())
+        raise UnknownSetupError(
+            f"Unknown setup '{name}' on {split} origins. Use a model family {families} or a "
+            f"'round:setup' label, e.g. {runs['label'].head(3).tolist()}"
+        )
+    return list(dict.fromkeys(out))
+
+
 def warehouses(engine: Engine) -> pd.DataFrame:
     return _read(
         engine,
@@ -193,7 +234,7 @@ def plans(engine: Engine, study: str | None = None) -> pd.DataFrame:
     )
 
 
-def plan_evaluations(engine: Engine, study: str, warehouse: str = "ALL") -> pd.DataFrame:
+def plan_evaluations(engine: Engine, study: str, warehouse: str | None = "ALL") -> pd.DataFrame:
     return _read(
         engine,
         """

@@ -62,7 +62,10 @@ class ScopeGuard(AgentMiddleware):
 
     def __init__(self, classifier: BaseChatModel) -> None:
         super().__init__()
-        self.classifier = classifier
+        # Internal call: never stream the verdict to the user.
+        self.classifier = classifier.with_config(
+            tags=["nostream"], metadata={"emit-messages": False}
+        )
 
     @staticmethod
     def _last_question(state: AgentState) -> str | None:
