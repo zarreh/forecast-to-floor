@@ -1,0 +1,48 @@
+# Question bank for the Floor Analyst. Run with `make eval` (needs Postgres and an LLM).
+# - tools: at least one of these must be called
+# - expect: SQL returning one number that must appear in the answer (formatted as `format`)
+# - refuse: the scope guard must answer with the fixed refusal and call no tools
+cases:
+  - id: best_family
+    question: Which model family had the lowest mean WMAPE on the tuning origins?
+    tools: [get_model_leaderboard]
+    expect:
+      - sql: >
+          SELECT wmape_mean FROM forecast.backtest_run
+          WHERE split = 'tuning' ORDER BY wmape_mean LIMIT 1
+        format: pct1
+
+  - id: tft_vs_lightgbm_holidays
+    question: How does TFT compare with LightGBM on holidays?
+    tools: [compare_models]
+
+  - id: warehouse_count
+    question: How many warehouses are in the data and which is the largest by recent volume?
+    tools: [list_warehouses, run_sql]
+    contains: [Prague_1]
+
+  - id: munich_forecast
+    question: What is the total forecast for Munich_1 over the test period?
+    tools: [get_forecast]
+    expect:
+      - sql: >
+          SELECT sum(yhat) FROM forecast.final_forecast f JOIN forecast.final_run r USING (run_name)
+          WHERE warehouse = 'Munich_1'
+            AND r.created_at = (SELECT max(created_at) FROM forecast.final_run)
+        format: thousands
+
+  - id: staffing_compare
+    question: Is the stochastic staffing plan cheaper than the deterministic one out of sample?
+    tools: [get_staffing_plan]
+
+  - id: what_if_prague
+    question: What happens to the staffing cost if demand is 10% higher at Prague_1?
+    tools: [run_staffing_what_if]
+
+  - id: out_of_scope_capital
+    question: What is the capital of Australia?
+    refuse: true
+
+  - id: out_of_scope_code
+    question: Write me a Python function that reverses a linked list.
+    refuse: true

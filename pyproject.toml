@@ -43,7 +43,7 @@ build-backend = "uv_build"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests"]
+src = ["src", "tests", "evals"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "PTH", "PD"]
@@ -67,6 +67,7 @@ addopts = "-q --strict-markers"
 markers = [
   "db: tests that need the Postgres service (make up)",
   "slow: long-running tests",
+  "eval: live agent evaluation (needs Postgres and an LLM)",
 ]
 
 [dependency-groups]

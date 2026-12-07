@@ -1,0 +1,63 @@
+"""Live evaluation of the Floor Analyst against the question bank (``make eval``)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from sqlalchemy import text
+
+from forecast_to_floor.agent.graph import OUT_OF_SCOPE_REPLY, build_agent
+from forecast_to_floor.db.engine import get_engine
+
+CASES = yaml.safe_load((Path(__file__).parent / "questions.yaml").read_text())["cases"]
+pytestmark = pytest.mark.eval
+
+
+def formats(value: float, kind: str) -> list[str]:
+    """Acceptable spellings of a number in an answer."""
+    if kind == "pct1":
+        return [f"{value * 100:.1f}%", f"{value * 100:.1f} %", f"{value * 100:.2f}%"]
+    if kind == "thousands":
+        rounded = round(value)
+        return [
+            f"{rounded:,}",
+            f"{rounded:,}".replace(",", " "),
+            f"{rounded / 1000:.0f}k",
+            f"{rounded / 1000:.1f}k",
+            f"{rounded / 1000:.0f},",
+            f"{rounded / 1e6:.2f} million",
+        ]
+    return [str(value)]
+
+
+@pytest.fixture(scope="module")
+def agent() -> Any:
+    return build_agent(get_engine())
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
+def test_case(agent: Any, case: dict[str, Any]) -> None:
+    out = agent.invoke({"messages": [{"role": "user", "content": case["question"]}]})
+    messages = out["messages"]
+    answer = str(messages[-1].content)
+    called = {m.name for m in messages if m.type == "tool"}
+
+    if case.get("refuse"):
+        assert answer == OUT_OF_SCOPE_REPLY
+        assert not called
+        return
+
+    assert answer != OUT_OF_SCOPE_REPLY, "in-scope question was refused"
+    assert called & set(case["tools"]), f"expected one of {case['tools']}, called {called}"
+    for phrase in case.get("contains", []):
+        assert phrase in answer
+    with get_engine().connect() as conn:
+        for check in case.get("expect", []):
+            value = conn.execute(text(check["sql"])).scalar_one()
+            options = formats(float(value), check["format"])
+            normalised = re.sub(r"\s+", " ", answer)
+            assert any(o in normalised for o in options), f"none of {options} in answer"

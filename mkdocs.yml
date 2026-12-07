@@ -22,9 +22,14 @@ markdown_extensions:
   - attr_list
   - tables
   - toc: { permalink: true }
+  - pymdownx.arithmatex:
+      generic: true
   - pymdownx.superfences:
       custom_fences:
         - { name: mermaid, class: mermaid, format: !!python/name:pymdownx.superfences.fence_code_format }
+
+extra_javascript:
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
 plugins:
   - search
@@ -44,3 +49,6 @@ nav:
   - Forecast:
       - Evaluation design: forecast/evaluation.md
       - Features: forecast/features.md
+      - Uncertainty: forecast/uncertainty.md
+  - Staffing: optim/staffing.md
+  - AI analyst: agent/index.md

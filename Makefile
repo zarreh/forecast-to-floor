@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test check up down psql data db test-db test-slow docs docs-build
+.PHONY: help install lint format typecheck test check up down psql data db test-db test-slow eval docs docs-build
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -24,6 +24,9 @@ test: ## Unit tests (no services needed)
 
 test-slow: ## Slow model smoke tests (ARIMA, Prophet, TFT)
 	uv run pytest -m slow -p no:warnings
+
+eval: ## Live agent evaluation on the question bank (set F2F_LLM_* to choose the model)
+	uv run pytest evals -m eval -p no:warnings -v
 
 test-db: ## Integration tests against the running Postgres (make up first)
 	uv run pytest -m db
