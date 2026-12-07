@@ -1,4 +1,5 @@
 site_name: Forecast-to-Floor
+site_url: https://docs-f2f.zarreh.ai/
 site_description: From a daily orders forecast to a warehouse staffing plan, with an AI analyst on top.
 repo_url: https://github.com/zarreh/forecast-to-floor
 repo_name: zarreh/forecast-to-floor
