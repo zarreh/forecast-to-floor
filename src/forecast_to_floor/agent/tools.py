@@ -35,12 +35,13 @@ def _records(df: pd.DataFrame, limit: int = MAX_ROWS_TO_MODEL) -> list[dict[str,
 
 
 def _payload(kind: str, df: pd.DataFrame | None = None, **extra: Any) -> str:
+    # Summary fields first and rows last, so a truncated context keeps what matters.
     body: dict[str, Any] = {"kind": kind, **extra}
     if df is not None:
-        body["rows"] = _records(df)
         body["n_rows"] = len(df)
         if len(df) > MAX_ROWS_TO_MODEL:
             body["truncated"] = True
+        body["rows"] = _records(df)
     return json.dumps(body, default=str)
 
 
@@ -63,7 +64,8 @@ def build_tools(engine: Engine) -> list[BaseTool]:
     @tool
     def get_forecast(warehouse: str | None = None) -> str:
         """The final forecast for the Kaggle test period (2024-03-16..2024-05-15) with an 80%
-        interval (p10..p90). Omit warehouse to get per-warehouse totals."""
+        interval (p10..p90). With a warehouse: daily rows plus precomputed period_totals (use
+        those; never add up rows yourself). Without: per-warehouse totals."""
         run = repo.final_run(engine)
         if run is None:
             return _payload("error", message="No final forecast has been produced yet.")
@@ -83,8 +85,22 @@ def build_tools(engine: Engine) -> list[BaseTool]:
                 .rename(columns={"yhat": "total_orders", "p10": "p10_total", "p90": "p90_total"})
             )
             return _payload("table", totals, **meta, note="Sums of daily values over the period")
+        totals = {
+            "total_orders": round(float(df["yhat"].sum())),
+            "total_p10": round(float(df["p10"].sum())),
+            "total_p90": round(float(df["p90"].sum())),
+            "days": len(df),
+            "avg_per_day": round(float(df["yhat"].mean())),
+        }
         return _payload(
-            "forecast", df, x="date", y=["yhat"], band=["p10", "p90"], warehouse=warehouse, **meta
+            "forecast",
+            df,
+            x="date",
+            y=["yhat"],
+            band=["p10", "p90"],
+            warehouse=warehouse,
+            period_totals=totals,
+            **meta,
         )
 
     @tool

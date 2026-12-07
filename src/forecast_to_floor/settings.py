@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     llm_provider: str = "openai"  # any init_chat_model provider, e.g. openai, ollama, anthropic
     llm_model: str = "gpt-4.1-mini"
     ollama_base_url: str = "http://localhost:11434"
+    ollama_num_ctx: int = 16384
     agent_max_model_calls: int = 10
     agent_max_tool_calls: int = 12
     agent_max_question_chars: int = 1000

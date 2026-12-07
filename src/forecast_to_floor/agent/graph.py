@@ -50,6 +50,7 @@ def make_model(temperature: float = 0.0) -> BaseChatModel:
     if s.llm_provider == "ollama":
         kwargs["base_url"] = s.ollama_base_url
         kwargs["reasoning"] = False
+        kwargs["num_ctx"] = s.ollama_num_ctx  # Ollama's default window is too small for tools
     model = init_chat_model(s.llm_model, model_provider=s.llm_provider, **kwargs)
     return model  # type: ignore[no-any-return]
 
