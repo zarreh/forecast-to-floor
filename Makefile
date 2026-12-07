@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test check
+.PHONY: help install lint format typecheck test check up down psql
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -23,3 +23,12 @@ test: ## Unit tests (no services needed)
 	uv run pytest -m "not db and not slow"
 
 check: lint typecheck test ## Everything CI runs
+
+up: ## Start Postgres + MLflow (docker compose)
+	docker compose up -d --build --wait
+
+down: ## Stop local services (volumes persist)
+	docker compose down
+
+psql: ## Open a psql shell on the app database
+	docker compose exec db psql -U f2f -d f2f

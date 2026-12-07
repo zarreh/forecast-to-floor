@@ -1,0 +1,47 @@
+# Local development services: Postgres (app data + MLflow backend) and an MLflow tracking server.
+#   make up    -> start
+#   make down  -> stop (data persists in named volumes)
+name: forecast-to-floor
+
+services:
+  db:
+    image: postgres:18
+    container_name: f2f-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-f2f}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-f2f}
+      POSTGRES_DB: ${POSTGRES_DB:-f2f}
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mlflow:
+    build: ./docker/mlflow
+    container_name: f2f-mlflow
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MLFLOW_BACKEND_STORE_URI: postgresql://${POSTGRES_USER:-f2f}:${POSTGRES_PASSWORD:-f2f}@db:5432/mlflow
+    command: >
+      mlflow server
+      --host 0.0.0.0 --port 5000
+      --backend-store-uri postgresql://${POSTGRES_USER:-f2f}:${POSTGRES_PASSWORD:-f2f}@db:5432/mlflow
+      --artifacts-destination /mlartifacts
+      --serve-artifacts
+      --allowed-hosts "localhost:*,127.0.0.1:*,mlflow:*"
+    ports:
+      - "127.0.0.1:5050:5000"
+    volumes:
+      - mlartifacts:/mlartifacts
+
+volumes:
+  pgdata:
+  mlartifacts:
