@@ -85,7 +85,7 @@ def build_tools(engine: Engine) -> list[BaseTool]:
                 .rename(columns={"yhat": "total_orders", "p10": "p10_total", "p90": "p90_total"})
             )
             return _payload("table", totals, **meta, note="Sums of daily values over the period")
-        totals = {
+        period_totals = {
             "total_orders": round(float(df["yhat"].sum())),
             "total_p10": round(float(df["p10"].sum())),
             "total_p90": round(float(df["p90"].sum())),
@@ -99,7 +99,7 @@ def build_tools(engine: Engine) -> list[BaseTool]:
             y=["yhat"],
             band=["p10", "p90"],
             warehouse=warehouse,
-            period_totals=totals,
+            period_totals=period_totals,
             **meta,
         )
 
