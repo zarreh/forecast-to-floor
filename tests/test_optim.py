@@ -111,3 +111,24 @@ def test_study_compares_plans_out_of_sample() -> None:
     assert (allwh["service_level"] <= 1.0).all() and (allwh["total_cost_p90"] >= 0).all()
     table = vss_table(ev)
     assert {"deterministic", "stochastic", "vss"} <= set(table.columns)
+
+
+def test_what_if_is_bounded_and_reports_deltas() -> None:
+    from pydantic import ValidationError
+
+    from forecast_to_floor.optim.whatif import WhatIfRequest, run_what_if
+
+    with pytest.raises(ValidationError):
+        WhatIfRequest(warehouses=["Brno_1"], demand_multiplier=3.0)
+    forecast = _orders(["Brno_1"], days=7).rename(columns={"orders": "yhat"})
+    params = generate(forecast.rename(columns={"yhat": "orders"}))
+    out = run_what_if(
+        forecast,
+        params,
+        WhatIfRequest(warehouses=["Brno_1"], demand_multiplier=1.2, max_overtime_hours=0.0),
+    )
+    assert out["delta"]["total_cost_eur"] > 0
+    assert out["scenario"]["hours"]["overtime"] == 0
+    assert out["scenario"]["required_hours"] == pytest.approx(
+        1.2 * out["baseline"]["required_hours"], rel=0.01
+    )

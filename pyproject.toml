@@ -10,6 +10,10 @@ dependencies = [
     "highspy>=1.16.1",
     "joblib>=1.6.0",
     "kaggle>=2.2.5",
+    "langchain>=1.5.2",
+    "langchain-ollama>=1.2.0",
+    "langchain-openai>=1.8.8",
+    "langgraph>=1.2.25",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
     "psycopg[binary]>=3.3.9",
@@ -21,6 +25,7 @@ dependencies = [
     "rich>=15.0.0",
     "six>=1.17.0",
     "sqlalchemy>=2.1.10",
+    "sqlglot>=30.38.0",
     "typer>=0.29.3",
 ]
 

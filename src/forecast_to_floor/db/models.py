@@ -165,6 +165,44 @@ class FeatureImportance(Base):
     importance: Mapped[float] = mapped_column(Float)
 
 
+class FinalRun(Base):
+    __tablename__ = "final_run"
+    __table_args__ = {
+        "schema": "forecast",
+        "comment": "The selected setup used for the test-period forecast, and its Kaggle score.",
+    }
+
+    run_name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    setup: Mapped[str] = mapped_column(String(128), comment="round:setup or ensemble name")
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    cutoff: Mapped[dt.date] = mapped_column(Date, comment="Last observed day (forecast origin)")
+    tuning_wmape: Mapped[float | None] = mapped_column(Float)
+    confirm_wmape: Mapped[float | None] = mapped_column(Float)
+    kaggle_public_mape: Mapped[float | None] = mapped_column(Float)
+    kaggle_private_mape: Mapped[float | None] = mapped_column(Float)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FinalForecast(Base):
+    __tablename__ = "final_forecast"
+    __table_args__ = {
+        "schema": "forecast",
+        "comment": "Test-period forecast (2024-03-16 to 2024-05-15) with 80% interval.",
+    }
+
+    run_name: Mapped[str] = mapped_column(
+        ForeignKey("forecast.final_run.run_name", ondelete="CASCADE"), primary_key=True
+    )
+    warehouse: Mapped[str] = mapped_column(String(32), primary_key=True)
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    id: Mapped[str] = mapped_column(String(48), comment="Kaggle row id")
+    horizon: Mapped[int] = mapped_column(Integer)
+    yhat: Mapped[float] = mapped_column(Float, comment="Point forecast (orders)")
+    p10: Mapped[float] = mapped_column(Float)
+    p50: Mapped[float] = mapped_column(Float)
+    p90: Mapped[float] = mapped_column(Float)
+
+
 # --------------------------------------------------------------------------- optim schema
 
 
