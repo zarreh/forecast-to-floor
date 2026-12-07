@@ -263,5 +263,71 @@ def optim_params(
     typer.echo(params.warehouses.to_string(index=False))
 
 
+@optim_app.command("study")
+def optim_study(
+    name: Annotated[str, typer.Option(help="Study name, e.g. test_period or bt_2024-01-14")],
+    origin: Annotated[
+        str | None,
+        typer.Option(help="Backtest origin (YYYY-MM-DD); omit to plan the Kaggle test period"),
+    ] = None,
+    setup: Annotated[
+        str | None, typer.Option(help="round:setup whose forecasts to plan from (default: final)")
+    ] = None,
+    n_scenarios: Annotated[int, typer.Option(help="Scenarios in the stochastic plan")] = 30,
+    n_eval: Annotated[int, typer.Option(help="Out-of-sample evaluation scenarios")] = 200,
+) -> None:
+    """Deterministic vs stochastic staffing plans, evaluated out of sample (and on actuals)."""
+    import logging
+
+    import pandas as pd
+
+    from forecast_to_floor import repository as repo
+    from forecast_to_floor.db.engine import get_engine
+    from forecast_to_floor.forecast.final import backtest_predictions
+    from forecast_to_floor.forecast.uncertainty import ErrorModel
+    from forecast_to_floor.optim.pipeline import run_study, vss_table
+    from forecast_to_floor.optim.store import load_params
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    engine = get_engine()
+    final = repo.final_run(engine)
+    label = setup or (final["setup"] if final else None)
+    if label is None:
+        raise typer.BadParameter("No final run yet; pass --setup")
+    history = backtest_predictions(engine, label)
+    actual = None
+    if origin is None:
+        forecast = repo.final_forecast(engine)[["warehouse", "date", "horizon", "yhat"]]
+        forecast["date"] = pd.to_datetime(forecast["date"])
+        cutoff = pd.Timestamp(str(final["cutoff"])) if final else forecast["date"].min()
+        errors = history
+    else:
+        cutoff = pd.Timestamp(origin)
+        window = history[history["origin"] == cutoff]
+        if window.empty:
+            raise typer.BadParameter(f"{label} has no backtest at origin {origin}")
+        forecast = window[["warehouse", "date", "horizon", "yhat"]]
+        actual = window.rename(columns={"y": "orders"})[["warehouse", "date", "orders"]]
+        # Only errors from windows that had ended by this origin (no look-ahead).
+        errors = history[history["origin"] + pd.Timedelta(days=61) <= cutoff]
+    result = run_study(
+        study=name,
+        origin=cutoff,
+        forecast=forecast,
+        error_model=ErrorModel.fit(errors),
+        params=load_params(engine),
+        actual=actual,
+        n_scenarios=n_scenarios,
+        n_eval=n_eval,
+        engine=engine,
+    )
+    for kind, plan in result.plans.items():
+        typer.echo(
+            f"{kind:<14} headcount {plan.roster['workers'].sum():>5}  "
+            f"expected cost {plan.costs['total']:>12,.0f}  ({plan.solve_seconds:.0f}s)"
+        )
+    typer.echo(vss_table(result.evaluations).round(4).to_string())
+
+
 if __name__ == "__main__":
     app()
