@@ -1,0 +1,23 @@
+round: r3_tuned_lightgbm
+description: 'Round 3: best lightgbm setup from Optuna study ''lightgbm_v1'' (32 trials,
+  tuning WMAPE 0.0550).'
+split: tuning
+setups:
+- name: lightgbm_tuned
+  type: lightgbm
+  params:
+    learning_rate: 0.07467861586770545
+    n_estimators: 1700
+    num_leaves: 21
+    min_child_samples: 34
+    subsample: 0.5212399326178715
+    colsample_bytree: 0.3243582186713498
+    reg_lambda: 2.558439676830254
+    objective: huber
+    weight_by_level: true
+    alpha: 0.06382122880735847
+  features:
+    target: log_ratio
+    recency_halflife_days: 730
+    origin_stride: 5
+    level_window: 14
