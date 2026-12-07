@@ -57,9 +57,9 @@ uv run f2f optim params && uv run f2f optim study --name test_period     # staff
 Run the app (API + agent + dashboard):
 
 ```bash
-make ui-install ui-build
-F2F_LLM_PROVIDER=ollama F2F_LLM_MODEL=qwen3:8b uv run uvicorn forecast_to_floor.api.server:app --port 8090
-# or OpenAI: export OPENAI_API_KEY=...; F2F_LLM_MODEL defaults to gpt-4.1-mini
+make serve        # services + dashboard build + API/agent at http://localhost:8090
+# Uses OpenAI if OPENAI_API_KEY is set, otherwise local Ollama (qwen3:8b).
+# Options: make serve PORT=8095 LLM_PROVIDER=ollama LLM_MODEL=qwen3:8b
 ```
 
 ## Configuration

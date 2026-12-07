@@ -1,5 +1,11 @@
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test check up down psql data db test-db test-slow eval docs docs-build
+.PHONY: help install lint format typecheck test check up down psql data db test-db test-slow eval docs docs-build serve ui-install ui-dev ui-build ui-check
+
+PORT ?= 8090
+# The agent uses OpenAI when OPENAI_API_KEY is set, otherwise a local Ollama model.
+# Override with e.g. `make serve LLM_PROVIDER=ollama LLM_MODEL=qwen3:8b`.
+LLM_PROVIDER ?= $(if $(OPENAI_API_KEY),openai,ollama)
+LLM_MODEL ?= $(if $(filter openai,$(LLM_PROVIDER)),gpt-4.1-mini,qwen3:8b)
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -66,3 +72,10 @@ ui-build: ## Build the dashboard into frontend/dist (served by FastAPI)
 
 ui-check: ## Frontend typecheck + lint + unit tests
 	cd frontend && npm run check
+
+serve: up ## Run everything: services, dashboard build, API + agent (default http://localhost:8090)
+	@test -d frontend/node_modules || $(MAKE) ui-install
+	@$(MAKE) ui-build
+	@echo "Dashboard: http://localhost:$(PORT)   (agent model: $(LLM_PROVIDER)/$(LLM_MODEL))"
+	F2F_LLM_PROVIDER=$(LLM_PROVIDER) F2F_LLM_MODEL=$(LLM_MODEL) \
+		uv run uvicorn forecast_to_floor.api.server:app --port $(PORT)
