@@ -67,3 +67,7 @@ dev = [
     "ruff>=0.17.6",
     "types-pyyaml>=6.0.12.20261206",
 ]
+docs = [
+    "mkdocs-material>=9.8.2",
+    "mkdocstrings[python]>=1.0.8",
+]

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test check up down psql data db test-db
+.PHONY: help install lint format typecheck test check up down psql data db test-db docs docs-build
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -42,3 +42,9 @@ data: ## Fetch raw competition data (Kaggle API; or DATA_FROM=<dir> to copy loca
 db: ## Migrate the database and load raw + core tables
 	uv run f2f db migrate
 	uv run f2f db load
+
+docs: ## Serve the docs at http://localhost:8001
+	uv run --group docs mkdocs serve -a localhost:8001
+
+docs-build: ## Build the docs site (strict)
+	uv run --group docs mkdocs build --strict

@@ -1,0 +1,42 @@
+site_name: Forecast-to-Floor
+site_description: From a daily orders forecast to a warehouse staffing plan, with an AI analyst on top.
+repo_url: https://github.com/zarreh/forecast-to-floor
+repo_name: zarreh/forecast-to-floor
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: teal
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - scheme: slate
+      primary: teal
+      toggle: { icon: material/weather-sunny, name: Light mode }
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.superfences:
+      custom_fences:
+        - { name: mermaid, class: mermaid, format: !!python/name:pymdownx.superfences.fence_code_format }
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Data:
+      - The dataset: data/dataset.md
+      - Leakage rules: data/leakage.md
+      - Database: data/database.md
