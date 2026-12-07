@@ -12,6 +12,7 @@ from langchain.agents.middleware import (
     AgentState,
     ModelCallLimitMiddleware,
     ToolCallLimitMiddleware,
+    ToolErrorMiddleware,
     hook_config,
 )
 from langchain.chat_models import init_chat_model
@@ -42,6 +43,14 @@ OUT_OF_SCOPE_REPLY = (
     "*Which model won the backtests?* or *What happens to staffing cost if demand is 10% higher "
     "in Prague?*"
 )
+
+
+def _tool_failure_message(error: Exception, request: Any) -> str:
+    log.warning("Tool %s failed", request.tool_call.get("name"), exc_info=error)
+    return (
+        f"The tool failed ({type(error).__name__}). Check the arguments and try a different "
+        "tool or say that the data is unavailable; do not guess numbers."
+    )
 
 
 def make_model(temperature: float = 0.0) -> BaseChatModel:
@@ -102,6 +111,8 @@ def build_agent(
     middleware: list[Any] = [
         ModelCallLimitMiddleware(run_limit=s.agent_max_model_calls, exit_behavior="end"),
         ToolCallLimitMiddleware(run_limit=s.agent_max_tool_calls, exit_behavior="continue"),
+        # A failing tool becomes an error message the model can react to, not a crashed run.
+        ToolErrorMiddleware(on_error=_tool_failure_message),
     ]
     if scope_guard:
         middleware.insert(0, ScopeGuard(llm))

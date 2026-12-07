@@ -57,3 +57,13 @@ def test_setup_names_resolve_to_labels() -> None:
     ]
     with pytest.raises(repo.UnknownSetupError, match="model family"):
         repo.resolve_setups(engine, ["random_forest"])
+
+
+@pytest.mark.db
+def test_forecast_tool_reports_unknown_warehouse_instead_of_crashing() -> None:
+    from forecast_to_floor.agent.tools import build_tools
+    from forecast_to_floor.db.engine import get_engine
+
+    tools = {t.name: t for t in build_tools(get_engine())}
+    out = json.loads(tools["get_forecast"].invoke({"warehouse": "munich"}))
+    assert out["kind"] == "error" and "Munich_1" in out["message"]

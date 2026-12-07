@@ -70,6 +70,12 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         if run is None:
             return _payload("error", message="No final forecast has been produced yet.")
         df = repo.final_forecast(engine, warehouse)
+        if df.empty:
+            known = sorted(repo.warehouses(engine)["warehouse"])
+            return _payload(
+                "error",
+                message=f"No forecast rows for warehouse '{warehouse}'. Use one of {known}.",
+            )
         meta = {
             "model": run["setup"],
             "kaggle_private_mape": run.get("kaggle_private_mape"),
