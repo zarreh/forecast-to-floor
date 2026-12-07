@@ -186,6 +186,42 @@ def forecast_ensemble(
         )
 
 
+@forecast_app.command("final")
+def forecast_final(
+    setup: Annotated[str, typer.Argument(help="round:setup (single model or r4_ensembles:<name>)")],
+    run_name: Annotated[str, typer.Option(help="Name of the final run")] = "final",
+) -> None:
+    """Refit the selected setup on all history and forecast the Kaggle test period."""
+    from forecast_to_floor.db.engine import get_engine
+    from forecast_to_floor.forecast.final import SUBMISSION_DIR, make_final_forecast
+
+    out = make_final_forecast(get_engine(), setup, run_name)
+    totals = out.groupby("warehouse")[["yhat", "p10", "p90"]].sum().round(0)
+    typer.echo(totals.to_string())
+    typer.echo(f"Submission file: {SUBMISSION_DIR / (run_name + '.csv')}")
+
+
+@forecast_app.command("submit")
+def forecast_submit(
+    run_name: Annotated[str, typer.Option(help="Final run to submit")] = "final",
+    public: Annotated[float | None, typer.Option(help="Record a known public MAPE instead")] = None,
+    private: Annotated[
+        float | None, typer.Option(help="Record a known private MAPE instead")
+    ] = None,
+) -> None:
+    """Late-submit to Kaggle and store the score (or record scores from a manual upload)."""
+    from forecast_to_floor.db.engine import get_engine
+    from forecast_to_floor.forecast.final import record_kaggle_score, submit_to_kaggle
+
+    engine = get_engine()
+    if public is not None or private is not None:
+        record_kaggle_score(engine, run_name, public, private)
+        typer.echo(f"Recorded public={public} private={private}")
+        return
+    scores = submit_to_kaggle(engine, run_name)
+    typer.echo(f"Kaggle MAPE: public={scores['public']} private={scores['private']}")
+
+
 @forecast_app.command("leaderboard")
 def forecast_leaderboard(
     round_name: Annotated[str | None, typer.Option("--round", help="Filter by round")] = None,
