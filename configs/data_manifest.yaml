@@ -1,0 +1,9 @@
+# Original competition files and their SHA-256 checksums.
+# `f2f data fetch` verifies every downloaded/copied file against this list.
+competition: rohlik-orders-forecasting-challenge
+files:
+  train.csv: 1d0e15de6f8edceb501bfc2c4007cc595781494c8c9c86954584c86e4710be67
+  test.csv: 5938f1eaf8388573da4b3d7fb76afe447c8a35601cf49918d91b1902274924b9
+  train_calendar.csv: 502345a98099e9f9764226562da1ee2bda5cefe0f4fda1667d3ee32a5555eb18
+  test_calendar.csv: a09331294423ddf580888630ed9c1383e227ee1d7bada196d4b3dd437f52cb56
+  solution_example.csv: 94517e9f565142aea125a6930cd0398bce8500e3598867425d3bc3f16178a2d4

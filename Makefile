@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test check up down psql
+.PHONY: help install lint format typecheck test check up down psql data
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -32,3 +32,6 @@ down: ## Stop local services (volumes persist)
 
 psql: ## Open a psql shell on the app database
 	docker compose exec db psql -U f2f -d f2f
+
+data: ## Fetch raw competition data (Kaggle API; or DATA_FROM=<dir> to copy local CSVs)
+	uv run f2f data fetch $(if $(DATA_FROM),--from-dir $(DATA_FROM),)
