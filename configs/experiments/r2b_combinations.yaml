@@ -1,0 +1,25 @@
+round: r2b_combinations
+description: >
+  Round 2b: combine the Round 2 winners (sparser sub-origins, 28-day level anchor,
+  level-weighted loss) and check which remaining groups still help on top of them.
+split: tuning
+base:
+  type: lightgbm
+  params: {weight_by_level: true}
+  features: {origin_stride: 7, level_window: 28}
+setups:
+  - name: combo_l2
+  - name: combo_l1
+    params: {objective: l1}
+  - name: combo_no_ua
+    features: {groups: [calendar, holiday, history, yoy, static]}
+  - name: combo_no_static
+    features: {groups: [calendar, holiday, history, yoy, user_activity]}
+  - name: combo_stride_5
+    features: {origin_stride: 5}
+  - name: combo_stride_10
+    features: {origin_stride: 10}
+  - name: combo_raw
+    features: {target: raw}
+  - name: combo_xgb
+    type: xgboost

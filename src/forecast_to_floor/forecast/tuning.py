@@ -64,6 +64,8 @@ def _suggest_features(trial: optuna.trial.BaseTrial) -> dict[str, Any]:
     return {
         "target": trial.suggest_categorical("target", ["ratio", "log_ratio"]),
         "recency_halflife_days": halflife or None,
+        "origin_stride": trial.suggest_categorical("origin_stride", [3, 5, 7, 10]),
+        "level_window": trial.suggest_categorical("level_window", [14, 21, 28]),
     }
 
 
