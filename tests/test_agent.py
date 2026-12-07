@@ -55,5 +55,5 @@ def test_setup_names_resolve_to_labels() -> None:
         best_lgbm,
         "r1_families:tft",
     ]
-    with pytest.raises(repo.UnknownSetupError, match="families"):
+    with pytest.raises(repo.UnknownSetupError, match="model family"):
         repo.resolve_setups(engine, ["random_forest"])
