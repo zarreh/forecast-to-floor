@@ -1,0 +1,48 @@
+import { useMemo } from "react";
+
+import { api, type Breakdown, type Split } from "./api";
+import { useApi } from "./useApi";
+
+export const FORECAST_ORIGIN = "2024-03-15";
+export const STUDY = "test_period";
+
+export const useOverview = () => useApi("overview", api.overview);
+export const useWarehouses = () => useApi("warehouses", api.warehouses);
+export const useOrigins = () => useApi("origins", api.origins);
+
+export const useLeaderboard = (split: Split, best: boolean) =>
+  useApi(`leaderboard:${split}:${best}`, () => api.leaderboard({ split, best_per_model_type: best, limit: 500 }));
+
+export const useForecast = (warehouse?: string) => useApi(`forecast:${warehouse ?? "*"}`, () => api.forecast(warehouse));
+
+export const useActuals = (warehouse?: string, start?: string, end?: string) =>
+  useApi(`actuals:${warehouse ?? "*"}:${start ?? ""}:${end ?? ""}`, () => api.actuals({ warehouse, start, end }));
+
+export const useCompare = (setups: readonly string[], breakdown: Breakdown, split: Split) =>
+  useApi(setups.length ? `compare:${split}:${breakdown}:${setups.join(",")}` : null, () => api.compare(setups, breakdown, split));
+
+export const useBacktest = (setups: readonly string[], origin: string | undefined, warehouse: string, split: Split) =>
+  useApi(
+    setups.length && origin ? `backtest:${split}:${origin}:${warehouse}:${setups.join(",")}` : null,
+    () => api.backtestSeries({ setups, origin: origin ?? "", warehouse, split }),
+  );
+
+export const useFeatureImportance = (setup: string | undefined) =>
+  useApi(setup ? `fi:${setup}` : null, () => api.featureImportance(setup ?? "", 20));
+
+export const usePlans = () => useApi(`plans:${STUDY}`, () => api.plans(STUDY));
+export const useEvaluations = () => useApi(`evals:${STUDY}:all`, () => api.evaluations(STUDY));
+export const useRoster = (planId: string | undefined) => useApi(planId ? `roster:${planId}` : null, () => api.roster(planId ?? ""));
+export const useDaily = (planId: string | undefined, warehouse: string) =>
+  useApi(planId ? `daily:${planId}:${warehouse}` : null, () => api.daily(planId ?? "", warehouse));
+
+/** setup label → model family, from the full leaderboards of both splits. */
+export function useSetupFamilies(): ReadonlyMap<string, string> {
+  const t = useLeaderboard("tuning", false);
+  const c = useLeaderboard("confirm", false);
+  return useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of [...(t.data ?? []), ...(c.data ?? [])]) m.set(r.setup, r.model_type);
+    return m;
+  }, [t.data, c.data]);
+}
