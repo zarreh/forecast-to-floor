@@ -72,7 +72,7 @@ const METHOD = [
 ];
 
 /** Starter questions in the hero: two the dashboard answers, two it doesn't. */
-const HERO_PROMPTS = ["s_whatif", "d_busiest", "f_munich", "s_assumptions"].map(promptById).filter((p): p is Prompt => !!p);
+const HERO_PROMPTS = ["s_whatif", "d_busiest", "f_munich", "d_years"].map(promptById).filter((p): p is Prompt => !!p);
 
 const REACH = [
   { Icon: DatabaseIcon, text: "Orders, holidays, weather and shutdowns" },

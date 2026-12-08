@@ -44,19 +44,45 @@ you move between the panel and the full page.
 ![Ask AI page](../assets/screens/analyst-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
 **Ask AI page.** A question no dashboard page answers, *"What were the 10 busiest days on
-record?"*, answered with one guarded SQL query: the result is drawn as a table, the answer quotes
-it, and *Ask next* offers a follow-up. The gallery on the right filters by area and by *Not on the
-dashboard*.
+record?"*, answered with one guarded SQL query. The rows are ordered by orders, so the result is
+drawn as a ranking (bars, largest picked out), with the rows and the SQL a click away; *Ask next*
+offers a follow-up. The gallery on the right filters by area and by *Not on the dashboard*.
 </figcaption>
 </figure>
 
-**Prompt gallery.** 16 ready-made questions in four areas. The eight with a blue *Not on the
+**Prompt gallery.** 21 ready-made questions in four areas. The twelve with a blue *Not on the
 dashboard* badge answer things no page shows: the backtest staffing studies on actual demand, the
-synthetic staffing assumptions, solver and training run times, experiment counts per round, the
-busiest days on record, weekday patterns and blackout days. Most of these go through the guarded
-read-only SQL tool. Every prompt was run against the agent on the local `qwen3:8b` model and its
+synthetic staffing assumptions, solver and training run times, the best WMAPE per experiment round,
+the busiest days on record, weekday patterns, yearly and monthly totals, orders against snowfall, a
+warehouse by weekday heatmap and blackout days. Most of these go through the guarded read-only SQL
+tool and come back as charts. Every prompt was run against the agent on the local `qwen3:8b` model and its
 figures checked against SQL; candidates it kept getting wrong were dropped, and three of the
 beyond-dashboard questions are in the [evaluation suite](../agent/examples.md#question-bank).
+
+**Charts on demand.** Every table the analyst gets back carries a chart: picked from the shape of
+the rows, or the one the model asked for when it fits (see [Charts](../agent/tools.md#charts)).
+The chat draws lines (dates or months, one per warehouse when split), bars (horizontal for
+rankings and long labels, the largest picked out, an average line on WMAPE), grouped bars,
+diverging bars for bias, heatmaps, small multiples, scatter plots and headline tiles for a single
+row. Weekdays and months are named, shares stay percentages whether stored as fractions or not,
+and a second measure on a very different scale gets its own axis. Short results show their rows
+under the chart; longer ones keep them behind *Show the rows*. The expand button opens the chart and
+the table full screen, and ad-hoc queries show their SQL with a copy button.
+
+<figure class="screen" markdown>
+![A chart answer: a warehouse by weekday heatmap](../assets/screens/chart-heatmap-light.png#only-light){ loading=lazy }
+![A chart answer: a warehouse by weekday heatmap](../assets/screens/chart-heatmap-dark.png#only-dark){ loading=lazy }
+<figcaption markdown>
+**A chart the dashboard doesn't have.** *"Show average daily orders by warehouse and ISO weekday as
+a heatmap"*: one guarded SQL query, drawn as a heatmap with weekdays by name. Frankfurt_1 has no
+Sunday orders, so its Sunday cell is empty; Munich_1's Sundays sit well below its weekdays.
+</figcaption>
+</figure>
+
+**Privacy.** Each browser's conversations are its own: they are stored under a hash of an HttpOnly
+session cookie, so another visitor holding the thread id sees nothing. Conversations idle for a day
+are deleted, and the note under the input says so (and says *logged for debugging* when LangSmith
+tracing is on), asking visitors not to share personal information.
 
 **Page context.** The chat shows what the analyst can see (for example *Sees: Forecast ·
 Munich_1*). The current page and selection go with each question, so *"What does the forecast look
@@ -72,7 +98,8 @@ sidebar collapses to an icon rail. Page grids follow the space actually left bes
 
 **Phones.** A bottom tab bar holds Overview, Forecast, a raised **Ask AI** button, Staffing and
 *More* (Model Lab, Data, theme, documentation, GitHub). On a phone every question opens the
-full-screen Ask AI page, so the browser's back button returns to where you were. Inputs use 16 px
+full-screen Ask AI page, so the browser's back button returns to where you were. The tab bar steps
+aside while you type, leaving the room to the keyboard and the input. Inputs use 16 px
 text (no zoom on focus), controls are at least 40 px tall, the layout respects the notch and home
 bar, and wide tables keep their first column pinned while the rest scrolls.
 
