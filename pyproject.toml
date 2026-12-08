@@ -53,6 +53,7 @@ ignore = ["PD010", "N803", "N806"]
 "notebooks/**" = ["E402", "B018"]
 "src/forecast_to_floor/db/migrations/versions/**" = ["E501"]
 "src/forecast_to_floor/db/models.py" = ["RUF012"]
+"scripts/make_figures.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"
