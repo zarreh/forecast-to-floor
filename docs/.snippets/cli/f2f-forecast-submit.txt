@@ -3,7 +3,7 @@
  Late-submit to Kaggle and store the score (or record scores from a manual upload).
 
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
-│ --run-name        <str>    Final run to submit [default: final]                          │
+│ --run-name        <str>    Final run to submit (default: the latest)                     │
 │ --public          <float>  Record a known public MAPE instead                            │
 │ --private         <float>  Record a known private MAPE instead                           │
 │ --help            <bool>   Show this message and exit.                                   │

@@ -3,7 +3,7 @@
  Refit the selected setup on all history and forecast the Kaggle test period.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────╮
-│ *    setup      <str>  round:setup (single model or r4_ensembles:<name>) [required]      │
+│ *    setup      <str>  round:setup of a single model or an ensemble [required]           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
 │ --run-name        <str>   Name of the final run [default: final]                         │

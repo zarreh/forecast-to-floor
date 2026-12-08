@@ -7,7 +7,7 @@
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
 │ *  --member                   <list[str]>  Member as round:setup (repeat) [required]     │
-│    --method                   <str>        mean, inverse_wmape or optimized              │
+│    --method                   <str>        mean, family_mean, inverse_wmape or optimized │
 │                                            [default: optimized]                          │
 │    --round                    <str>        [default: r4_ensembles]                       │
 │    --mlflow    --no-mlflow    <bool>       Log runs to MLflow [default: mlflow]          │
