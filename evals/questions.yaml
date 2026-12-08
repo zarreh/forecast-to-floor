@@ -4,6 +4,8 @@
 # - refuse: the scope guard must answer with the fixed refusal and call no tools
 # - context: dashboard page context passed with the question (as the UI sends it)
 # - charts: the chart type of at least one tool result must be one of these
+# - contains_any: at least one of these appears in the answer (case-insensitive)
+# - forbid: none of these appears in the answer (case-insensitive)
 # Cases marked "beyond" ask for things no dashboard page shows; they are in the UI's prompt gallery.
 cases:
   - id: best_family
@@ -81,6 +83,42 @@ cases:
       a line chart.
     tools: [run_sql]
     charts: [line, multiples]
+
+  - id: explain_holiday
+    question: Why is Prague_1's forecast so low on 2024-04-01?
+    tools: [explain_forecast]
+    charts: [waterfall]
+    contains_any: [easter, holiday]
+    forbid: [" causes ", " caused "]
+    expect:
+      - sql: >
+          SELECT yhat FROM forecast.final_forecast f JOIN forecast.final_run r USING (run_name)
+          WHERE warehouse = 'Prague_1' AND date = '2024-04-01'
+            AND r.created_at = (SELECT max(created_at) FROM forecast.final_run)
+        format: thousands
+
+  - id: explain_period
+    question: What drives Munich_1's forecast over the test period?
+    tools: [explain_forecast]
+    charts: [waterfall]
+    forbid: [" causes ", " caused "]
+
+  - id: explain_overview
+    question: Which feature families move each warehouse's daily forecast the most?
+    tools: [explain_forecast]
+    charts: [heatmap]
+
+  - id: explain_page_context
+    question: Why is the forecast for this day what it is?
+    context: "the Forecast page; warehouse Brno_1; explained day: warehouse Brno_1, date 2024-05-08"
+    tools: [explain_forecast]
+    charts: [waterfall]
+    expect:
+      - sql: >
+          SELECT yhat FROM forecast.final_forecast f JOIN forecast.final_run r USING (run_name)
+          WHERE warehouse = 'Brno_1' AND date = '2024-05-08'
+            AND r.created_at = (SELECT max(created_at) FROM forecast.final_run)
+        format: thousands
 
   - id: page_context_forecast
     question: What is the total forecast for this warehouse over the test period?

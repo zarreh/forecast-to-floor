@@ -70,6 +70,11 @@ def test_case(agent: Any, case: dict[str, Any]) -> None:
     assert called & set(case["tools"]), f"expected one of {case['tools']}, called {called}"
     for phrase in case.get("contains", []):
         assert phrase in answer
+    lowered = f" {answer.lower()} "
+    if "contains_any" in case:
+        assert any(p.lower() in lowered for p in case["contains_any"]), case["contains_any"]
+    for phrase in case.get("forbid", []):
+        assert phrase.lower() not in lowered, f"answer says {phrase.strip()!r}"
     if "charts" in case:
         drawn = {_chart_type(m.content) for m in messages if m.type == "tool"} - {None}
         assert drawn & set(case["charts"]), f"expected a {case['charts']} chart, drew {drawn}"

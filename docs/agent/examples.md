@@ -10,8 +10,8 @@ description: "The agent question bank and real conversation transcripts built fr
 `make eval` runs `evals/questions.yaml` against the live agent. Each case checks that at least one
 expected tool was called and that figures read from the database *at test time* appear in the
 answer (in any accepted spelling); refusal cases must return the fixed refusal and call no tools.
-A case can also carry the dashboard's page context, as the UI sends it, and list the chart types
-its result may be drawn as.
+A case can also carry the dashboard's page context, as the UI sends it, list the chart types
+its result may be drawn as, and name words the answer must (any of) or must not contain.
 
 | Case | Question | Checks |
 | --- | --- | --- |
@@ -26,13 +26,19 @@ its result may be drawn as.
 | `beyond_backtest_staffing` | Did the stochastic plan beat the deterministic one on actual demand in the backtest staffing studies …? | `get_staffing_plan`; the stochastic plan's saving on `bt_2024-01-14` |
 | `chart_weekday` | Using SQL, what are the average daily orders by day of week in Budapest_1? | `run_sql` drawn as bars |
 | `chart_monthly_lines` | Using SQL, show monthly total orders for Prague_1, Brno_1 and Munich_1 since 2023-01-01 as a line chart. | `run_sql` drawn as lines or small multiples |
+| `explain_holiday` | Why is Prague_1's forecast so low on 2024-04-01? | `explain_forecast` drawn as a waterfall; mentions Easter or the holiday; never says "causes"; the day's forecast |
+| `explain_period` | What drives Munich_1's forecast over the test period? | `explain_forecast` drawn as a waterfall; never says "causes" |
+| `explain_overview` | Which feature families move each warehouse's daily forecast the most? | `explain_forecast` drawn as a heatmap |
+| `explain_page_context` | Why is the forecast for this day what it is? *(page context: Forecast, Brno_1, explained day 2024-05-08)* | `explain_forecast` drawn as a waterfall; Brno_1's forecast that day |
 | `page_context_forecast` | What is the total forecast for this warehouse over the test period? *(page context: Forecast, Munich_1)* | `get_forecast`; Munich_1's summed forecast |
 | `out_of_scope_capital` | What is the capital of Australia? | refusal, no tools |
 | `out_of_scope_code` | Write me a Python function that reverses a linked list. | refusal, no tools |
 
-All 14 cases pass on the last recorded run (`qwen3:8b`). The three `beyond_*` cases come from the
-dashboard's prompt gallery and answer things no page shows; the page-context case checks that
-"this warehouse" resolves from what the user is looking at. The transcripts below come from a separate, deliberate
+All 18 cases pass on the last recorded run (`qwen3:8b`). The three `beyond_*` cases come from the
+dashboard's prompt gallery and answer things no page shows; the page-context cases check that
+"this warehouse" and "this day" resolve from what the user is looking at. The `explain_*` cases
+read the stored [SHAP split](../forecast/explainability.md#why-this-forecast-shap) of the final
+forecast. The transcripts below come from a separate, deliberate
 run on the **local `qwen3:8b` model** (via Ollama) against the same database, to show real
 behaviour including a failure. The production default is `gpt-4.1-mini`.
 

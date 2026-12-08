@@ -20,7 +20,7 @@ flowchart TB
     RL --> G{"Scope guard<br/>(classifier call)"}
     G -- off-topic --> R["Fixed polite refusal<br/>no tools used"]
     G -- in scope --> L["LangChain agent<br/>LangGraph runtime"]
-    L <--> T["12 typed tools"]
+    L <--> T["13 typed tools"]
     L <--> C[("Checkpointer<br/>app schema")]
     T --> DB[("Postgres<br/>core · forecast · optim")]
     T --> O["Staffing what-if<br/>Pyomo + HiGHS"]
@@ -52,12 +52,13 @@ sequenceDiagram
 | --- | --- |
 | Framework | LangChain 1.x `create_agent` on the LangGraph runtime, with middleware |
 | Model | Any `init_chat_model` provider: OpenAI by default (`F2F_LLM_PROVIDER`, `F2F_LLM_MODEL`, `gpt-4.1-mini`); local development uses Ollama (`qwen3:8b`) |
-| Tools | 12 typed, read-only tools ([list](tools.md)); results are compact JSON, with summary fields first so a truncated context keeps what matters |
+| Tools | 13 typed, read-only tools ([list](tools.md)); results are compact JSON, with summary fields first so a truncated context keeps what matters |
 | Memory | Conversation threads in Postgres (`AsyncPostgresSaver`, `app` schema), stored under a hash of the browser's session cookie and deleted after a day without activity. No long-term memory |
 | Charts | Table results carry a chart spec picked from the rows' shape or requested by the model and checked against the rows ([Charts](tools.md#charts)) |
+| Explanations | `explain_forecast` reads the stored SHAP split of the final forecast ([Explainability](../forecast/explainability.md#why-this-forecast-shap)): a waterfall for a day or a warehouse's period, a heatmap across warehouses |
 | Observability | Optional [LangSmith tracing](../engineering/configuration.md#langsmith): runs named, tagged by model, with thread and page metadata |
 | Streaming | AG-UI events over SSE (`ag-ui-langgraph`), consumed by assistant-ui in the React app |
-| Prompt | A short system prompt (`agent/prompt.md`): what the project is, seven rules (every number from a tool, no arithmetic over rows, lead with the answer, stay in scope, report limits) and a compact data map, so ad-hoc questions become one aggregate `run_sql` query instead of a long daily series |
+| Prompt | A short system prompt (`agent/prompt.md`): what the project is, eight rules (every number from a tool, no arithmetic over rows, lead with the answer, stay in scope, report limits, attribution not causation) and a compact data map, so ad-hoc questions become one aggregate `run_sql` query instead of a long daily series |
 | Page context | The dashboard sends what the user is looking at (page and selection, e.g. *Forecast; warehouse: Munich_1*) in the AG-UI `context` field. The API reduces it to one capped line (≤ 4 items, ≤ 200 characters each, ≤ 600 in total, no control characters) and a middleware appends it to the system prompt **for that run only**, so it never enters the stored thread |
 | Terminology | Setup names are forgiving: `tft` or `lightgbm` resolves to its best run, so the model need not know experiment labels |
 
@@ -81,7 +82,7 @@ sequenceDiagram
 
 -   :material-tools: **[Tools & guardrails](tools.md)**
 
-    The 12 tools and the controls around them.
+    The 13 tools and the controls around them.
 
 -   :material-clipboard-check-outline: **[Evaluation & examples](examples.md)**
 

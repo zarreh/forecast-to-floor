@@ -151,6 +151,172 @@ def final_forecast(engine: Engine, warehouse: str | None = None) -> pd.DataFrame
     )
 
 
+class NoExplanationError(LookupError):
+    """The latest final forecast has no stored explanation (run ``f2f forecast explain``)."""
+
+
+def explained_run(engine: Engine) -> dict[str, Any]:
+    """The latest final run with its explanation's blend label, tree share and cutoff.
+
+    Raises:
+        NoExplanationError: If there's no final run or it hasn't been explained.
+    """
+    df = _read(
+        engine,
+        """
+        SELECT r.run_name, r.cutoff, e.blend_label, e.tree_share
+        FROM forecast.final_run r JOIN forecast.final_explain_run e USING (run_name)
+        WHERE r.created_at = (SELECT max(created_at) FROM forecast.final_run)
+        """,
+    )
+    if df.empty:
+        raise NoExplanationError(
+            "The latest final forecast has no explanation yet; run `f2f forecast explain`."
+        )
+    return {str(k): v for k, v in df.iloc[0].to_dict().items()}
+
+
+def forecast_explanation(
+    engine: Engine, warehouse: str, date: str | None = None, top: int = 6
+) -> dict[str, Any]:
+    """Why the final forecast is what it is, for one warehouse-day or a warehouse's period.
+
+    Returns:
+        ``steps`` (a waterfall from the recent level to the forecast, whole orders that add
+        up), ``drivers`` (the largest single features), a quotable ``reading`` and context
+        (``title``, ``holiday``, ``days``, ``blend``, ``run_name``).
+
+    Raises:
+        NoExplanationError: If the latest final run has no explanation.
+        ValueError: For an unknown warehouse or a date outside the test period.
+    """
+    from forecast_to_floor.forecast.explain import reading, waterfall
+
+    run = explained_run(engine)
+    params: dict[str, Any] = {"r": run["run_name"], "wh": warehouse, "d": date}
+    days = _read(
+        engine,
+        """
+        SELECT x.date, x.level, x.baseline, x.blend, x.yhat, c.holiday_name
+        FROM forecast.final_explanation x
+        LEFT JOIN core.calendar c USING (warehouse, date)
+        WHERE x.run_name = :r AND x.warehouse = :wh
+          AND (CAST(:d AS date) IS NULL OR x.date = CAST(:d AS date))
+        ORDER BY x.date
+        """,
+        **params,
+    )
+    if days.empty:
+        known = _read(
+            engine,
+            "SELECT DISTINCT warehouse, min(date) OVER () AS first, max(date) OVER () AS last "
+            "FROM forecast.final_explanation WHERE run_name = :r ORDER BY warehouse",
+            r=run["run_name"],
+        )
+        if warehouse not in set(known["warehouse"]):
+            raise ValueError(
+                f"Unknown warehouse '{warehouse}'. Use one of {list(known['warehouse'])}."
+            )
+        raise ValueError(
+            f"No forecast for {warehouse} on {date}; the test period runs "
+            f"{known['first'].iloc[0]} to {known['last'].iloc[0]}."
+        )
+    families = _read(
+        engine,
+        """
+        SELECT family, sum(contribution) AS orders
+        FROM forecast.final_contribution
+        WHERE run_name = :r AND warehouse = :wh
+          AND (CAST(:d AS date) IS NULL OR date = CAST(:d AS date))
+        GROUP BY family
+        """,
+        **params,
+    )
+    drivers = _read(
+        engine,
+        """
+        SELECT feature, family,
+               CASE WHEN CAST(:d AS date) IS NULL THEN NULL ELSE min(value) END AS value,
+               sum(contribution) AS orders
+        FROM forecast.final_contribution
+        WHERE run_name = :r AND warehouse = :wh
+          AND (CAST(:d AS date) IS NULL OR date = CAST(:d AS date))
+        GROUP BY feature, family
+        ORDER BY abs(sum(contribution)) DESC
+        LIMIT :top
+        """,
+        **params,
+        top=top,
+    )
+    drivers["orders"] = drivers["orders"].round(0)
+    blend = str(run["blend_label"])
+    n = len(days)
+    cutoff = run["cutoff"]
+    if date is None:
+        level_label, level_note = (
+            f"Recent level × {n} days",  # noqa: RUF001
+            f"mean daily orders over the 14 days to {cutoff}, times {n} days",
+        )
+    else:
+        level_label, level_note = (
+            "Recent level",
+            f"mean daily orders over the 14 days to {cutoff}",
+        )
+    steps = waterfall(
+        float(days["level"].sum()),
+        float(days["baseline"].sum()),
+        dict(zip(families["family"], families["orders"].astype(float), strict=True)),
+        float(days["blend"].sum()),
+        float(days["yhat"].sum()),
+        blend,
+        level_label=level_label,
+    )
+    holiday = None
+    if date is None:
+        title = f"Why {warehouse}'s test-period forecast is {steps[-1]['orders']:,} orders"
+    else:
+        day = pd.Timestamp(days["date"].iloc[0])
+        holiday = days["holiday_name"].iloc[0] or None
+        title = (
+            f"Why {warehouse}'s forecast is {steps[-1]['orders']:,} on "
+            f"{day:%a} {day.day} {day:%b %Y}" + (f" ({holiday})" if holiday else "")
+        )
+    return {
+        "title": title,
+        "warehouse": warehouse,
+        "date": date,
+        "days": n,
+        "holiday": holiday,
+        "blend": blend,
+        "run_name": run["run_name"],
+        "steps": steps,
+        "drivers": drivers,
+        "reading": reading(steps, drivers, level_note, blend),
+    }
+
+
+def explanation_overview(engine: Engine) -> pd.DataFrame:
+    """How much each feature family moves each warehouse's daily forecast, as a share of it:
+    the mean absolute daily effect over the test period divided by the mean daily forecast."""
+    run = explained_run(engine)
+    return _read(
+        engine,
+        """
+        WITH fam AS (
+            SELECT warehouse, date, family, sum(contribution) AS orders
+            FROM forecast.final_contribution WHERE run_name = :r
+            GROUP BY warehouse, date, family
+        )
+        SELECT f.warehouse, f.family, avg(abs(f.orders)) / avg(x.yhat) AS share_of_forecast
+        FROM fam f JOIN forecast.final_explanation x USING (warehouse, date)
+        WHERE x.run_name = :r
+        GROUP BY f.warehouse, f.family
+        ORDER BY f.family, f.warehouse
+        """,
+        r=run["run_name"],
+    )
+
+
 def leaderboard(
     engine: Engine,
     split: str = "tuning",

@@ -42,6 +42,13 @@ a daily orders forecast into a warehouse staffing plan.
 6. When a what-if request is outside the allowed bounds, explain the bounds instead of guessing.
 7. Be candid about limits: backtests are not guarantees, and staffing costs rest on synthetic
    assumptions.
+8. **Why a forecast is high or low, what drives it, which feature families matter in which
+   warehouse:** call `explain_forecast` (a warehouse and a date, a warehouse alone for its
+   whole test period, or `ALL` to compare families across warehouses) and build the answer
+   from its `reading` and `drivers`. Say what *the model attributes* to each family or feature ("the model
+   attributes -734 orders to holidays and closures"), never that a feature *causes* demand. Say
+   that the TFT blend is the TFT models' share, which SHAP doesn't explain. Use
+   `get_feature_importance` only for single features a backtested model relies on overall.
 
 ## Data map for `run_sql` (PostgreSQL, always schema-qualified)
 
@@ -62,6 +69,11 @@ a daily orders forecast into a warehouse staffing plan.
   `sum(abs(y - yhat)) / sum(y)` and bias `sum(yhat - y) / sum(y)`, both as fractions.
 - `forecast.final_forecast(run_name, warehouse, date, yhat, p10, p90)`: keep only the newest
   run, `run_name = (SELECT run_name FROM forecast.final_run ORDER BY created_at DESC LIMIT 1)`.
+- `forecast.final_explanation(run_name, warehouse, date, level, baseline, trees_yhat, blend,
+  yhat)` and `forecast.final_contribution(run_name, warehouse, date, feature, family, value,
+  contribution)`: the SHAP split of the final forecast in orders (`level + baseline +
+  sum(contribution) + blend = yhat`). Prefer `explain_forecast`; for SQL, filter on the newest
+  run as above.
 - `optim.plan(plan_id, study, kind, headcount, expected_cost, solve_seconds)`; studies are
   `test_period` and the backtests `bt_2023-03-15`, `bt_2023-11-15`, `bt_2024-01-14`.
 - `optim.plan_evaluation(plan_id, demand_set, warehouse, total_cost, unmet_hours,

@@ -11,7 +11,7 @@ The project has three parts:
 1. **Forecast:** a rolling-origin experiment framework comparing LightGBM and XGBoost (main
    models) with AutoARIMA, Prophet and a Temporal Fusion Transformer. Models are scored on WMAPE
    and bias with breakdowns and tracked in MLflow. The test period is used only for the final
-   forecast.
+   forecast, and every forecast day is explained with exact TreeSHAP, in orders.
 2. **Optimize:** a staff-scheduling MILP (Pyomo + HiGHS) that turns the forecast, and its
    uncertainty, into a roster with overtime and temp-worker decisions.
 3. **Explain:** a LangGraph agent and a React dashboard to explore forecasts, model comparisons
@@ -27,7 +27,7 @@ The project has three parts:
 | **Backtest WMAPE** | 4.90% on 7 tuning origins · **4.64% ± 0.57 on 3 held-back confirm origins** (bias −0.3%) |
 | **Beat** | Default LightGBM 4.73% ± 1.08 · TFT 6.07% · AutoARIMA 5.97% · Prophet 7.00% (confirm) |
 | **Staffing** | Two-stage stochastic MILP: 0.2–0.4% cheaper out of sample than planning on the point forecast; the gain is largest when overtime and temps are scarce |
-| **AI analyst** | 12 typed tools, charts picked from each result's shape, scope guard, call limits, guarded read-only SQL, per-browser threads deleted after a day, optional LangSmith tracing, AG-UI streaming |
+| **AI analyst** | 13 typed tools, SHAP explanations of every forecast day, charts picked from each result's shape, scope guard, call limits, guarded read-only SQL, per-browser threads deleted after a day, optional LangSmith tracing, AG-UI streaming |
 
 Full documentation: <https://docs-f2f.zarreh.ai/> (source in `docs/`; `make docs` serves it locally at
 http://localhost:8001). It covers the methodology, every experiment round, the staffing model, the

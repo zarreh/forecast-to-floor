@@ -64,8 +64,8 @@ Built on the [Rohlik Orders Forecasting Challenge](https://www.kaggle.com/compet
 </div>
 <div class="kpi" markdown>
 <span class="kpi-label">Floor Analyst</span>
-<span class="kpi-value">8 / 8</span>
-<span class="kpi-note">evaluation cases pass · 12 typed tools, guarded SQL</span>
+<span class="kpi-value">18 / 18</span>
+<span class="kpi-note">evaluation cases pass · 13 typed tools, guarded SQL</span>
 </div>
 <div class="kpi" markdown>
 <span class="kpi-label">Single source of truth</span>
@@ -103,7 +103,7 @@ flowchart TB
     subgraph EXPL["4 · Explain"]
         direction LR
         API["FastAPI<br/>REST + AG-UI"] --> D["React<br/>dashboard"]
-        API --> A["Floor Analyst<br/>12 tools"]
+        API --> A["Floor Analyst<br/>13 tools"]
     end
     DATA --> FCST --> OPT --> EXPL
 ```

@@ -11,7 +11,9 @@ from forecast_to_floor.forecast.explain import (
     feature_family,
     format_value,
     log_mean,
+    reading,
     to_orders,
+    waterfall,
 )
 from forecast_to_floor.forecast.features.builder import GROUP_COLUMNS, FeatureConfig
 from forecast_to_floor.forecast.models import ModelSpec, build_factory
@@ -187,3 +189,42 @@ def test_blend_label() -> None:
     assert blend_label(["tft", "tft"]) == "TFT"
     assert blend_label(["tft", "prophet"]) == "TFT + Prophet"
     assert blend_label([]) == ""
+
+
+def test_waterfall_adds_up_in_whole_orders_and_folds_small_families() -> None:
+    families = {"Calendar": -489.4, "Holidays & closures": -734.3, "Horizon": -18.2, "User": 29.4}
+    steps = waterfall(10135.4, 129.2, families, 413.3, 8828.4, "TFT")
+    names = [s["step"] for s in steps]
+    assert names[0] == "Recent level" and names[-1] == "Final forecast"
+    assert names[1:4] == ["Model baseline", "Holidays & closures", "Calendar"]
+    assert "Other features" in names and "Horizon" not in names and names[-2] == "TFT blend"
+    assert steps[0]["orders"] + sum(s["orders"] for s in steps[1:-1]) == steps[-1]["orders"] == 8828
+
+
+def test_waterfall_keeps_a_lone_small_family_and_skips_an_empty_blend() -> None:
+    steps = waterfall(100.0, 0.0, {"Calendar": 20.0, "Horizon": 0.1}, 0.0, 120.1, "")
+    assert [s["step"] for s in steps] == [
+        "Recent level",
+        "Model baseline",
+        "Calendar",
+        "Horizon",
+        "Final forecast",
+    ]
+
+
+def test_reading_names_the_largest_families_and_their_features() -> None:
+    steps = waterfall(
+        10135.0, 129.0, {"Holidays & closures": -734.0, "Calendar": -489.0}, 413.0, 9454.0, "TFT"
+    )
+    drivers = pd.DataFrame(
+        {
+            "feature": ["holiday_group", "shops_closed", "dom"],
+            "family": ["Holidays & closures", "Holidays & closures", "Calendar"],
+            "value": ["easter", "yes", "1"],
+            "orders": [-871.0, 233.0, -141.0],
+        }
+    )
+    text = reading(steps, drivers, "14 days to 2024-03-15", "TFT")
+    assert text.startswith("Starts from the recent level of 10,135 (14 days to 2024-03-15).")
+    assert "Holidays & closures -734 (holiday_group=easter -871, shops_closed=yes +233)" in text
+    assert "Tree models 9,041; TFT blend +413; final forecast 9,454." in text

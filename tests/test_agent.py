@@ -110,6 +110,26 @@ def test_forecast_tool_reports_unknown_warehouse_instead_of_crashing() -> None:
     assert totals["kind"] == "table" and totals["n_rows"] == 7
 
 
+@pytest.mark.db
+def test_explain_forecast_adds_up_and_reports_bad_input() -> None:
+    from forecast_to_floor.agent.tools import build_tools
+    from forecast_to_floor.db.engine import get_engine
+
+    tool = {t.name: t for t in build_tools(get_engine())}["explain_forecast"]
+    day = json.loads(tool.invoke({"warehouse": "Prague_1", "date": "2024-04-01"}))
+    steps = [r["orders"] for r in day["rows"]]
+    assert day["chart"]["type"] == "waterfall" and day["holiday"] == "Easter Monday"
+    assert steps[0] + sum(steps[1:-1]) == steps[-1]
+    assert day["rows"][-2]["step"] == "TFT blend" and day["drivers"][0]["value"]
+    period = json.loads(tool.invoke({"warehouse": "Munich_1"}))
+    assert period["days"] == 48 and period["rows"][0]["step"].endswith("48 days")
+    overview = json.loads(tool.invoke({"warehouse": "ALL"}))
+    assert overview["chart"]["type"] == "heatmap" and overview["n_rows"] == 7 * 8
+    for bad in ({"warehouse": "Paris_1"}, {"warehouse": "Prague_1", "date": "2023-01-01"}):
+        out = json.loads(tool.invoke(bad))
+        assert out["kind"] == "error"
+
+
 def test_payload_dates_are_plain_days() -> None:
     import datetime as dt
     from decimal import Decimal

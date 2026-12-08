@@ -25,6 +25,7 @@ from forecast_to_floor.agent.sql_guard import (
     describe_schema,
     run_query,
 )
+from forecast_to_floor.forecast.explain import overview_reading
 
 MAX_ROWS_TO_MODEL = 120
 
@@ -265,14 +266,58 @@ def build_tools(engine: Engine) -> list[BaseTool]:
 
     @tool
     def get_feature_importance(setup: str, top: int = 15) -> str:
-        """Gain-based feature importance (share of total) of a tree model: 'lightgbm',
-        'xgboost' (best run) or a 'round:setup' label."""
+        """Gain-based importance of individual features across a tree model's backtests (one
+        list for the whole model, not per warehouse or day): 'lightgbm', 'xgboost' (best run)
+        or a 'round:setup' label. For feature families, warehouses, days or why the final
+        forecast is high or low, use explain_forecast instead."""
         try:
             (label,) = repo.resolve_setups(engine, [setup])
         except repo.UnknownSetupError as exc:
             return _payload("error", message=str(exc))
         df = repo.feature_importance(engine, label, min(top, 40))
         return _payload("bar", df, x="feature", y="importance")
+
+    @tool
+    def explain_forecast(warehouse: str, date: str | None = None) -> str:
+        """Why the final forecast is what it is (SHAP on the tree models). Splits a warehouse's
+        forecast for one day (date YYYY-MM-DD, 2024-03-16..2024-05-15), or its whole test period
+        (no date), into the recent level, the feature families (Recent pattern, Calendar,
+        Holidays & closures, Last year, Trend & age, User activity, Warehouse, Horizon) and the
+        TFT blend, in orders that add up to the forecast; `drivers` lists the largest single
+        features with their values and `reading` summarises it. warehouse='ALL': how much each
+        feature family moves each warehouse's daily forecast, as a heatmap. Use for 'why is the
+        forecast high/low on …', 'what drives …'s forecast', 'which families matter where'."""
+        try:
+            if warehouse.strip().upper() == "ALL":
+                df = repo.explanation_overview(engine)
+                chart = Chart(
+                    type="heatmap", x="warehouse", y=["share_of_forecast"], series="family"
+                )
+                return _payload(
+                    "table",
+                    df,
+                    chart=chart,
+                    title="How much each feature family moves the daily forecast",
+                    reading=overview_reading(df),
+                )
+            out = repo.forecast_explanation(engine, warehouse.strip(), date)
+        except (repo.NoExplanationError, ValueError) as exc:
+            return _payload("error", message=str(exc))
+        steps = pd.DataFrame(out["steps"])
+        return _payload(
+            "table",
+            steps,
+            chart=Chart(type="waterfall", x="step", y=["orders"]),
+            title=out["title"],
+            reading=out["reading"],
+            holiday=out["holiday"],
+            days=out["days"],
+            drivers=_records(out["drivers"]),
+            note=(
+                f"Orders the model attributes to each family; the {out['blend']} blend is what "
+                f"the {out['blend']} models add, not explained by SHAP."
+            ),
+        )
 
     @tool
     def get_staffing_plan(study: str = "test_period", warehouse: str = "ALL") -> str:
@@ -395,6 +440,7 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         compare_models,
         get_backtest_series,
         get_feature_importance,
+        explain_forecast,
         get_staffing_plan,
         get_roster,
         run_staffing_what_if,

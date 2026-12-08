@@ -284,3 +284,93 @@ def store_explanation(
             chunksize=5000,
             method="multi",
         )
+
+
+OTHER = "Other features"
+# Families moving the forecast by less than this share of it fold into one "Other" step.
+MIN_STEP_SHARE = 0.005
+
+
+def waterfall(
+    level: float,
+    baseline: float,
+    families: dict[str, float],
+    blend: float,
+    yhat: float,
+    blend_name: str,
+    level_label: str = "Recent level",
+) -> list[dict[str, Any]]:
+    """Steps from the recent level to the final forecast, in whole orders that add up.
+
+    The first and last steps are totals (recent level, final forecast); the steps between are
+    the model baseline, the families (largest first, the small ones folded into one
+    ``Other features`` step when there are two or more) and the blend of non-tree models.
+    Rounding residue goes to the largest step, so the rounded steps add up to the rounded
+    forecast.
+    """
+    small = {f: v for f, v in families.items() if abs(v) < MIN_STEP_SHARE * abs(yhat)}
+    if len(small) < 2:
+        small = {}
+    shown = sorted(
+        ((f, v) for f, v in families.items() if f not in small), key=lambda fv: -abs(fv[1])
+    )
+    steps: list[tuple[str, float]] = [("Model baseline", baseline), *shown]
+    if small:
+        steps.append((OTHER, sum(small.values())))
+    if blend_name:
+        steps.append((f"{blend_name} blend", blend))
+    start, end = round(level), round(yhat)
+    rounded = [round(v) for _, v in steps]
+    biggest = max(range(len(steps)), key=lambda i: abs(steps[i][1]))
+    rounded[biggest] += end - start - sum(rounded)
+    rows = [{"step": level_label, "orders": start}]
+    rows += [{"step": s, "orders": r} for (s, _), r in zip(steps, rounded, strict=True)]
+    return [*rows, {"step": "Final forecast", "orders": end}]
+
+
+def signed(value: float) -> str:
+    """Whole orders with an explicit sign and thousands separators: ``+1,234``, ``-87``."""
+    n = round(value)
+    return f"+{n:,}" if n > 0 else f"-{abs(n):,}" if n < 0 else "0"
+
+
+def reading(
+    steps: list[dict[str, Any]], drivers: pd.DataFrame, level_note: str, blend_name: str
+) -> str:
+    """One paragraph a model can quote: the level, the three largest families with their top
+    features, and how the trees and the blend reach the forecast."""
+    families = [s for s in steps[1:-1] if s["step"] in FAMILIES]
+    parts = []
+    for s in sorted(families, key=lambda s: -abs(s["orders"]))[:3]:
+        top = drivers[drivers["family"] == s["step"]].head(2)
+        named = ", ".join(
+            f"{r.feature}={r.value} {signed(r.orders)}"
+            if r.value
+            else f"{r.feature} {signed(r.orders)}"
+            for r in top.itertuples()
+        )
+        parts.append(f"{s['step']} {signed(s['orders'])}" + (f" ({named})" if named else ""))
+    text_ = f"Starts from the recent level of {steps[0]['orders']:,} ({level_note}). "
+    text_ += "Largest effects the model attributes: " + "; ".join(parts) + ". "
+    blend = next((s for s in steps if s["step"] == f"{blend_name} blend"), None)
+    if blend is not None:
+        trees = steps[-1]["orders"] - blend["orders"]
+        text_ += f"Tree models {trees:,}; {blend_name} blend {signed(blend['orders'])}; "
+    return text_ + f"final forecast {steps[-1]['orders']:,}."
+
+
+def overview_reading(shares: pd.DataFrame) -> str:
+    """Quotable summary of ``warehouse, family, share_of_forecast`` rows: each warehouse's
+    largest family, then the families' average over warehouses."""
+    top = shares.sort_values("share_of_forecast", ascending=False).drop_duplicates("warehouse")
+    by_wh = "; ".join(
+        f"{r.warehouse} {r.family} {r.share_of_forecast:.1%}"
+        for r in top.sort_values("warehouse").itertuples()
+    )
+    mean = shares.groupby("family")["share_of_forecast"].mean().sort_values(ascending=False)
+    overall = ", ".join(f"{f} {v:.1%}" for f, v in mean.items())
+    return (
+        f"Largest family per warehouse: {by_wh}. Average over warehouses: {overall}. "
+        "Each share is the family's mean absolute daily effect over the test period divided by "
+        "the mean daily forecast (how much it moves a day's forecast, not a share of variance)."
+    )

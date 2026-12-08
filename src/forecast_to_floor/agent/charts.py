@@ -12,7 +12,9 @@ import re
 from itertools import pairwise
 from typing import Any, Literal, Required, TypedDict
 
-ChartType = Literal["line", "bar", "diverging", "heatmap", "multiples", "scatter", "tiles"]
+ChartType = Literal[
+    "line", "bar", "diverging", "heatmap", "multiples", "scatter", "tiles", "waterfall"
+]
 Requested = Literal[
     "auto", "table", "line", "bar", "diverging", "heatmap", "multiples", "scatter", "tiles"
 ]
@@ -29,6 +31,9 @@ class Chart(TypedDict, total=False):
     - ``multiples``: a small line of the first ``y`` over ``x`` for each ``series`` value.
     - ``scatter``: the first ``y`` against a numeric ``x``, coloured by ``series``.
     - ``tiles``: a single row's values.
+    - ``waterfall``: a running total of ``y`` over ``x``; the first and last rows are totals
+      drawn from zero, the rows between are steps up or down. Set by tools whose rows add up
+      (``explain_forecast``); never picked, and ``run_sql`` can't request it.
     """
 
     type: Required[ChartType]
