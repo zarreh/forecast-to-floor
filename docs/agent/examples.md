@@ -10,7 +10,8 @@ description: "The agent question bank and real conversation transcripts built fr
 `make eval` runs `evals/questions.yaml` against the live agent. Each case checks that at least one
 expected tool was called and that figures read from the database *at test time* appear in the
 answer (in any accepted spelling); refusal cases must return the fixed refusal and call no tools.
-A case can also carry the dashboard's page context, as the UI sends it.
+A case can also carry the dashboard's page context, as the UI sends it, and list the chart types
+its result may be drawn as.
 
 | Case | Question | Checks |
 | --- | --- | --- |
@@ -20,14 +21,16 @@ A case can also carry the dashboard's page context, as the UI sends it.
 | `munich_forecast` | What is the total forecast for Munich_1 over the test period? | `get_forecast`; the summed forecast |
 | `staffing_compare` | Is the stochastic staffing plan cheaper than the deterministic one out of sample? | `get_staffing_plan` |
 | `what_if_prague` | What happens to the staffing cost if demand is 10% higher at Prague_1? | `run_staffing_what_if` |
-| `beyond_busiest_days` | What were the 10 busiest days on record, by warehouse and date? | `run_sql`; the record day's orders |
+| `beyond_busiest_days` | What were the 10 busiest days on record, by warehouse and date? | `run_sql` drawn as bars; the record day's orders |
 | `beyond_staffing_assumptions` | What hourly wage, minutes per order and temp capacity are assumed for Munich_1? | `run_sql`; Munich_1's assumed wage |
 | `beyond_backtest_staffing` | Did the stochastic plan beat the deterministic one on actual demand in the backtest staffing studies …? | `get_staffing_plan`; the stochastic plan's saving on `bt_2024-01-14` |
+| `chart_weekday` | Using SQL, what are the average daily orders by day of week in Budapest_1? | `run_sql` drawn as bars |
+| `chart_monthly_lines` | Using SQL, show monthly total orders for Prague_1, Brno_1 and Munich_1 since 2023-01-01 as a line chart. | `run_sql` drawn as lines or small multiples |
 | `page_context_forecast` | What is the total forecast for this warehouse over the test period? *(page context: Forecast, Munich_1)* | `get_forecast`; Munich_1's summed forecast |
 | `out_of_scope_capital` | What is the capital of Australia? | refusal, no tools |
 | `out_of_scope_code` | Write me a Python function that reverses a linked list. | refusal, no tools |
 
-All 12 cases pass on the last recorded run (`qwen3:8b`). The three `beyond_*` cases come from the
+All 14 cases pass on the last recorded run (`qwen3:8b`). The three `beyond_*` cases come from the
 dashboard's prompt gallery and answer things no page shows; the page-context case checks that
 "this warehouse" resolves from what the user is looking at. The transcripts below come from a separate, deliberate
 run on the **local `qwen3:8b` model** (via Ollama) against the same database, to show real
@@ -155,7 +158,8 @@ the input shows the page context the analyst received.
 
 ## What the evaluation does not cover
 
-- It tests tool selection and number fidelity on twelve questions, not open-ended quality.
+- It tests tool selection, chart choice and number fidelity on fourteen questions, not
+  open-ended quality.
 - It depends on the model: the same bank can pass with `gpt-4.1-mini` and fail a case with a local
   8B model, as above. Re-run `make eval` after changing `F2F_LLM_MODEL`.
 - There is no adversarial prompt-injection suite beyond the architectural controls

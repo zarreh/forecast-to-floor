@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,15 @@ def formats(value: float, kind: str) -> list[str]:
     return [str(value)]
 
 
+def _chart_type(content: Any) -> str | None:
+    """The chart type of a tool result, if it carries one."""
+    try:
+        chart = json.loads(str(content)).get("chart")
+    except (ValueError, AttributeError):
+        return None
+    return chart.get("type") if isinstance(chart, dict) else None
+
+
 @pytest.fixture(scope="module")
 def agent() -> Any:
     return build_agent(get_engine())
@@ -60,6 +70,9 @@ def test_case(agent: Any, case: dict[str, Any]) -> None:
     assert called & set(case["tools"]), f"expected one of {case['tools']}, called {called}"
     for phrase in case.get("contains", []):
         assert phrase in answer
+    if "charts" in case:
+        drawn = {_chart_type(m.content) for m in messages if m.type == "tool"} - {None}
+        assert drawn & set(case["charts"]), f"expected a {case['charts']} chart, drew {drawn}"
     with get_engine().connect() as conn:
         for check in case.get("expect", []):
             value = conn.execute(text(check["sql"])).scalar_one()

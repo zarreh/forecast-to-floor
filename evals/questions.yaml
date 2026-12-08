@@ -3,6 +3,7 @@
 # - expect: SQL returning one number that must appear in the answer (formatted as `format`)
 # - refuse: the scope guard must answer with the fixed refusal and call no tools
 # - context: dashboard page context passed with the question (as the UI sends it)
+# - charts: the chart type of at least one tool result must be one of these
 # Cases marked "beyond" ask for things no dashboard page shows; they are in the UI's prompt gallery.
 cases:
   - id: best_family
@@ -44,6 +45,7 @@ cases:
   - id: beyond_busiest_days
     question: What were the 10 busiest days on record, by warehouse and date?
     tools: [run_sql]
+    charts: [bar]
     expect:
       - sql: SELECT max(orders) FROM core.daily_orders
         format: thousands
@@ -67,6 +69,18 @@ cases:
           FROM optim.plan_evaluation e JOIN optim.plan p USING (plan_id)
           WHERE p.study = 'bt_2024-01-14' AND e.demand_set = 'actual' AND e.warehouse = 'ALL'
         format: thousands
+
+  - id: chart_weekday
+    question: Using SQL, what are the average daily orders by day of week in Budapest_1?
+    tools: [run_sql]
+    charts: [bar]
+
+  - id: chart_monthly_lines
+    question: >
+      Using SQL, show monthly total orders for Prague_1, Brno_1 and Munich_1 since 2023-01-01 as
+      a line chart.
+    tools: [run_sql]
+    charts: [line, multiples]
 
   - id: page_context_forecast
     question: What is the total forecast for this warehouse over the test period?
