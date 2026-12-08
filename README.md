@@ -27,7 +27,9 @@ The project has three parts:
 | **Staffing** | Two-stage stochastic MILP: 0.2–0.3% cheaper out of sample than planning on the point forecast; the gain grows as overtime and temp flexibility shrink |
 | **AI analyst** | 12 typed tools, scope guard, call limits, guarded read-only SQL, Postgres threads, AG-UI streaming |
 
-Details: `docs/forecast/experiments.md` and `docs/optim/staffing.md` (or `make docs`).
+Full documentation: <https://docs-f2f.zarreh.ai/> (source in `docs/`; `make docs` serves it locally at
+http://localhost:8001). It covers the methodology, every experiment round, the staffing model, the
+agent, the dashboard, the CLI and the deployment, with figures generated from the database.
 
 ## Quick start
 
@@ -39,7 +41,8 @@ make check     # lint, type-check, unit tests
 make up        # Postgres on :55433, MLflow UI on http://localhost:5050
 make data      # Kaggle API (needs ~/.kaggle/kaggle.json), or: make data DATA_FROM=<dir with CSVs>
 make db        # Alembic migrations + load raw/core schemas
-make docs      # documentation site at http://localhost:8001
+make docs      # documentation site at http://localhost:8001 (self-contained: no CDN needed)
+make figures   # regenerate the documentation figures from the database (light + dark PNGs)
 ```
 
 Reproduce the forecasting and staffing results:

@@ -1,19 +1,49 @@
+---
+title: "AI analyst"
+description: "The Floor Analyst: a LangGraph agent that answers from the project database through typed tools."
+---
+
 # Floor Analyst (AI agent)
 
 An assistant that answers questions about the forecasts, the model comparison and the staffing
-plans, and runs what-if scenarios. Every number it quotes comes from a tool call against the
-project database. Code: `forecast_to_floor.agent`, served by `forecast_to_floor.api`.
+plans, and runs what-if scenarios. **Every number it quotes comes from a tool call against the
+project database**, and the UI draws the same tool results as charts and tables next to the
+answer. Code: `forecast_to_floor.agent`, served by `forecast_to_floor.api`
+([API](../reference/agent.md)).
+
+## Architecture
 
 ```mermaid
-flowchart LR
-    U[Browser<br/>assistant-ui] -- AG-UI over SSE --> A[FastAPI /api/agent]
-    A --> G{Scope guard}
-    G -- off-topic --> R[Polite refusal]
-    G -- in scope --> L[LangChain agent<br/>LangGraph runtime]
-    L <--> T[Typed tools]
-    T --> DB[(Postgres<br/>core · forecast · optim)]
-    T --> O[Staffing what-if<br/>Pyomo + HiGHS]
-    L <--> C[(Checkpointer<br/>app schema)]
+flowchart TB
+    U["Browser<br/>assistant-ui"] -- "AG-UI events over SSE" --> A["FastAPI<br/>POST /api/agent"]
+    A --> RL{"Rate limit +<br/>input checks"}
+    RL --> G{"Scope guard<br/>(classifier call)"}
+    G -- off-topic --> R["Fixed polite refusal<br/>no tools used"]
+    G -- in scope --> L["LangChain agent<br/>LangGraph runtime"]
+    L <--> T["12 typed tools"]
+    L <--> C[("Checkpointer<br/>app schema")]
+    T --> DB[("Postgres<br/>core · forecast · optim")]
+    T --> O["Staffing what-if<br/>Pyomo + HiGHS"]
+```
+
+A single question flows through the system like this:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant UI as Browser
+    participant API as FastAPI + guard
+    participant AG as Agent (LLM)
+    participant TL as Tools + Postgres
+    User->>UI: "What if demand is +10% in Prague_1?"
+    UI->>API: POST /api/agent (newest message only)
+    API->>API: limits, then classify IN / OUT
+    API->>AG: run with server-side thread state
+    AG->>TL: run_staffing_what_if(Prague_1, 1.1)
+    TL-->>AG: compact JSON result
+    AG-->>UI: streamed tool result (rendered as a chart)
+    AG-->>UI: streamed answer quoting the result
 ```
 
 ## Design
@@ -21,42 +51,32 @@ flowchart LR
 | Concern | Choice |
 | --- | --- |
 | Framework | LangChain 1.x `create_agent` on the LangGraph runtime, with middleware |
-| Model | Any `init_chat_model` provider: OpenAI by default (`F2F_LLM_PROVIDER`, `F2F_LLM_MODEL`); local development uses Ollama (`qwen3:8b`) |
-| Tools | 12 typed, read-only tools (below); results are compact JSON that the UI also renders as charts and tables |
+| Model | Any `init_chat_model` provider: OpenAI by default (`F2F_LLM_PROVIDER`, `F2F_LLM_MODEL`, `gpt-4.1-mini`); local development uses Ollama (`qwen3:8b`) |
+| Tools | 12 typed, read-only tools ([list](tools.md)); results are compact JSON, with summary fields first so a truncated context keeps what matters |
 | Memory | Conversation threads in Postgres (`AsyncPostgresSaver`, `app` schema). No long-term memory |
 | Streaming | AG-UI events over SSE (`ag-ui-langgraph`), consumed by assistant-ui in the React app |
+| Prompt | A short system prompt (`agent/prompt.md`): what the project is, seven rules (every number from a tool, no arithmetic over rows, lead with the answer, stay in scope, report limits) |
+| Terminology | Setup names are forgiving: `tft` or `lightgbm` resolves to its best run, so the model need not know experiment labels |
 
-## Tools
+## Why this design
 
-| Tool | What it does |
-| --- | --- |
-| `list_warehouses` | Warehouses with country, history and recent volume |
-| `get_actual_orders` | History for one warehouse and date range |
-| `get_forecast` | Test-period forecast with its 80% band, plus the Kaggle score |
-| `get_model_leaderboard` | Backtest ranking, by default the best setup of each model family |
-| `compare_models` | WMAPE and bias by warehouse, horizon week, weekday, day type, origin or month |
-| `get_backtest_series` | Forecast vs actual for one backtest window |
-| `get_feature_importance` | Gain importance of a tree model |
-| `get_staffing_plan`, `get_roster` | Deterministic vs stochastic plans, their costs and rosters |
-| `run_staffing_what_if` | Bounded re-planning (see [Staffing](../optim/staffing.md#what-if-analysis)) |
-| `describe_tables`, `run_sql` | Last resort: a guarded ad-hoc `SELECT` |
+- **Typed tools instead of free-form SQL.** The common questions (leaderboard, breakdowns,
+  forecast, plans, what-if) have a purpose-built tool that returns exactly the right slice with
+  precomputed totals. Ad-hoc SQL is the last resort and heavily constrained.
+- **The same payload feeds the UI.** Each tool result has a `kind` (`table`, `timeseries`,
+  `grouped_bar`, `backtest`, `staffing`, `what_if` …) that the dashboard renders, so the chart next
+  to an answer is built from the numbers the tool returned, never from the model's text.
+- **Server-side state.** The server keeps the thread; a client cannot inject history, tools or
+  state ([Tools & guardrails](tools.md#guardrails)).
 
-Setup names are forgiving: a model family (`tft`, `lightgbm`) resolves to its best run, so the
-model doesn't have to know experiment labels.
+<div class="grid cards" markdown>
 
-## Guardrails
+-   :material-tools: **[Tools & guardrails](tools.md)**
 
-| Risk | Control |
-| --- | --- |
-| Off-topic use of a public endpoint | **Scope guard** middleware: a short classifier call before the agent runs; off-topic questions get a fixed reply and use no tools (its verdict is never streamed) |
-| Runaway loops and cost | `ModelCallLimitMiddleware` (10 calls per run), `ToolCallLimitMiddleware` (12), per-IP rate limits (6/min, 60/day) and a global daily budget |
-| SQL misuse | `run_sql` accepts only one `SELECT` over `core`, `forecast` and `optim` (parsed with sqlglot), blocks `pg_*` and other server functions, `SELECT INTO` and locks, caps `LIMIT` at 200, and runs in a read-only transaction with a 5-second timeout |
-| Prompt injection via the client | The server uses only the newest user message (text only, ≤ 1,000 characters); history, state and tools come from the server-side thread, never from the client |
-| Made-up numbers | The system prompt requires every figure to come from a tool in the conversation, and the UI shows the tool results next to the answer |
-| Concurrent writes to a thread | One running answer per thread; a second request gets HTTP 409 |
+    The 12 tools and the controls around them.
 
-## Evaluation
+-   :material-clipboard-check-outline: **[Evaluation & examples](examples.md)**
 
-`make eval` runs a question bank (`evals/questions.yaml`) against the live agent. Each case
-checks the tools called and that the expected figures (read from the database at test time)
-appear in the answer.
+    The question bank and real transcripts, including a failure.
+
+</div>

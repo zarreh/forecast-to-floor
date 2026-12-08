@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test check up down psql data db test-db test-slow eval docs docs-build serve ui-install ui-dev ui-build ui-check
+.PHONY: help install lint format typecheck test check up down psql data db test-db test-slow eval docs docs-build figures cli-docs serve ui-install ui-dev ui-build ui-check
 
 PORT ?= 8090
 # The agent uses OpenAI when OPENAI_API_KEY is set, otherwise a local Ollama model.
@@ -58,8 +58,14 @@ db: ## Migrate the database and load raw + core tables
 docs: ## Serve the docs at http://localhost:8001
 	uv run --group docs mkdocs serve -a localhost:8001
 
-docs-build: ## Build the docs site (strict)
+docs-build: ## Build the docs site (strict: any warning fails)
 	uv run --group docs mkdocs build --strict
+
+figures: ## Regenerate docs/assets/figures from the database (make up db first; light + dark PNGs)
+	uv run python scripts/make_figures.py
+
+cli-docs: ## Refresh the captured `f2f --help` output used by the CLI reference page
+	uv run python scripts/cli_help.py
 
 ui-install: ## Install frontend deps (npm ci in frontend/)
 	cd frontend && npm ci
