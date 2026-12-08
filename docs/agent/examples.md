@@ -10,6 +10,7 @@ description: "The agent question bank and real conversation transcripts built fr
 `make eval` runs `evals/questions.yaml` against the live agent. Each case checks that at least one
 expected tool was called and that figures read from the database *at test time* appear in the
 answer (in any accepted spelling); refusal cases must return the fixed refusal and call no tools.
+A case can also carry the dashboard's page context, as the UI sends it.
 
 | Case | Question | Checks |
 | --- | --- | --- |
@@ -19,10 +20,16 @@ answer (in any accepted spelling); refusal cases must return the fixed refusal a
 | `munich_forecast` | What is the total forecast for Munich_1 over the test period? | `get_forecast`; the summed forecast |
 | `staffing_compare` | Is the stochastic staffing plan cheaper than the deterministic one out of sample? | `get_staffing_plan` |
 | `what_if_prague` | What happens to the staffing cost if demand is 10% higher at Prague_1? | `run_staffing_what_if` |
+| `beyond_busiest_days` | What were the 10 busiest days on record, by warehouse and date? | `run_sql`; the record day's orders |
+| `beyond_staffing_assumptions` | What hourly wage, minutes per order and temp capacity are assumed for Munich_1? | `run_sql`; Munich_1's assumed wage |
+| `beyond_backtest_staffing` | Did the stochastic plan beat the deterministic one on actual demand in the backtest staffing studies …? | `get_staffing_plan`; the stochastic plan's saving on `bt_2024-01-14` |
+| `page_context_forecast` | What is the total forecast for this warehouse over the test period? *(page context: Forecast, Munich_1)* | `get_forecast`; Munich_1's summed forecast |
 | `out_of_scope_capital` | What is the capital of Australia? | refusal, no tools |
 | `out_of_scope_code` | Write me a Python function that reverses a linked list. | refusal, no tools |
 
-All 8 cases pass on the last recorded run (`qwen3:8b`, after Round 5). The transcripts below come from a separate, deliberate
+All 12 cases pass on the last recorded run (`qwen3:8b`). The three `beyond_*` cases come from the
+dashboard's prompt gallery and answer things no page shows; the page-context case checks that
+"this warehouse" resolves from what the user is looking at. The transcripts below come from a separate, deliberate
 run on the **local `qwen3:8b` model** (via Ollama) against the same database, to show real
 behaviour including a failure. The production default is `gpt-4.1-mini`.
 
@@ -146,7 +153,7 @@ a chart with its 80% band, and the answer quotes the tool's totals (288,598 orde
 
 ## What the evaluation does not cover
 
-- It tests tool selection and number fidelity on eight questions, not open-ended quality.
+- It tests tool selection and number fidelity on twelve questions, not open-ended quality.
 - It depends on the model: the same bank can pass with `gpt-4.1-mini` and fail a case with a local
   8B model, as above. Re-run `make eval` after changing `F2F_LLM_MODEL`.
 - There is no adversarial prompt-injection suite beyond the architectural controls

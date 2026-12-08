@@ -19,7 +19,7 @@ All tools are read-only and return compact JSON (at most 120 rows to the model).
 | `get_backtest_series` | Forecast vs actual for one backtest window and warehouse, for up to 4 setups |
 | `get_feature_importance` | Gain importance of a tree model |
 | `get_staffing_plan` | Deterministic vs stochastic plans: headcount, cost breakdown, service level, and a precomputed `comparison` naming the cheaper plan per demand set |
-| `get_roster` | Permanent workers per weekly pattern and shift for one plan and warehouse |
+| `get_roster` | Permanent workers per weekly pattern and shift for one plan and warehouse, with each pattern's days off spelled out and totals per shift |
 | `run_staffing_what_if` | Bounded re-planning ([bounds](../optim/what-if.md#bounds)) |
 | `describe_tables` | Tables and columns available to `run_sql` |
 | `run_sql` | One guarded, read-only `SELECT` for what no other tool answers (weekday patterns, yearly totals, weather and shutdown effects, run times, staffing assumptions) |

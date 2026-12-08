@@ -43,7 +43,8 @@ a daily orders forecast into a warehouse staffing plan.
   (the German warehouses rarely open on Sundays).
 - `core.calendar(warehouse, date, holiday_name, holiday, shops_closed, school_holidays,
   shutdown, mini_shutdown, blackout, precipitation, snow)`: one row per warehouse and day,
-  2019–2024; flags are booleans. Join to orders `USING (warehouse, date)`.
+  2019–2024. `holiday` … `blackout` are booleans; `precipitation` and `snow` are daily amounts
+  in mm (a snowy day is `snow > 0`). Join to orders `USING (warehouse, date)`.
 - `core.warehouse(warehouse, city, country, first_date, last_date)`.
 - `forecast.backtest_run(round, setup, model_type, split, wmape_mean, wmape_worst, bias_mean,
   duration_s)`: one row per experiment and split (`'tuning'` or `'confirm'`).

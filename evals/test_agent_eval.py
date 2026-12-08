@@ -10,7 +10,7 @@ import pytest
 import yaml
 from sqlalchemy import text
 
-from forecast_to_floor.agent.graph import OUT_OF_SCOPE_REPLY, build_agent
+from forecast_to_floor.agent.graph import OUT_OF_SCOPE_REPLY, PAGE_CONTEXT_KEY, build_agent
 from forecast_to_floor.db.engine import get_engine
 
 CASES = yaml.safe_load((Path(__file__).parent / "questions.yaml").read_text())["cases"]
@@ -41,7 +41,8 @@ def agent() -> Any:
 
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_case(agent: Any, case: dict[str, Any]) -> None:
-    out = agent.invoke({"messages": [{"role": "user", "content": case["question"]}]})
+    config = {"configurable": {PAGE_CONTEXT_KEY: case["context"]}} if "context" in case else None
+    out = agent.invoke({"messages": [{"role": "user", "content": case["question"]}]}, config=config)
     messages = out["messages"]
     answer = str(messages[-1].content)
     called = {m.name for m in messages if m.type == "tool"}

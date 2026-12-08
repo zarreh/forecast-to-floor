@@ -44,8 +44,8 @@ dashboard* badge answer things no page shows: the backtest staffing studies on a
 synthetic staffing assumptions, solver and training run times, experiment counts per round, the
 busiest days on record, weekday patterns and blackout days. Most of these go through the guarded
 read-only SQL tool. Every prompt was run against the agent on the local `qwen3:8b` model and its
-figures checked against SQL; the ones that failed twice were dropped, and four of the beyond-dashboard
-questions are in the [evaluation suite](../agent/examples.md#question-bank).
+figures checked against SQL; candidates it kept getting wrong were dropped, and three of the
+beyond-dashboard questions are in the [evaluation suite](../agent/examples.md#question-bank).
 
 **Page context.** The chat shows what the analyst can see (for example *Sees: Forecast ·
 Munich_1*). The current page and selection go with each question, so *"What does the forecast look

@@ -2,6 +2,8 @@
 # - tools: at least one of these must be called
 # - expect: SQL returning one number that must appear in the answer (formatted as `format`)
 # - refuse: the scope guard must answer with the fixed refusal and call no tools
+# - context: dashboard page context passed with the question (as the UI sends it)
+# Cases marked "beyond" ask for things no dashboard page shows; they are in the UI's prompt gallery.
 cases:
   - id: best_family
     question: Which model family had the lowest mean WMAPE on the tuning origins?
@@ -38,6 +40,44 @@ cases:
   - id: what_if_prague
     question: What happens to the staffing cost if demand is 10% higher at Prague_1?
     tools: [run_staffing_what_if]
+
+  - id: beyond_busiest_days
+    question: What were the 10 busiest days on record, by warehouse and date?
+    tools: [run_sql]
+    expect:
+      - sql: SELECT max(orders) FROM core.daily_orders
+        format: thousands
+
+  - id: beyond_staffing_assumptions
+    question: What hourly wage, minutes per order and temp capacity are assumed for Munich_1?
+    tools: [run_sql]
+    expect:
+      - sql: SELECT hourly_wage FROM optim.warehouse_params WHERE warehouse = 'Munich_1'
+        format: plain
+
+  - id: beyond_backtest_staffing
+    question: >
+      Did the stochastic plan beat the deterministic one on actual demand in the backtest
+      staffing studies bt_2023-03-15, bt_2023-11-15 and bt_2024-01-14?
+    tools: [get_staffing_plan]
+    expect:
+      - sql: >
+          SELECT max(e.total_cost) FILTER (WHERE p.kind = 'deterministic')
+               - max(e.total_cost) FILTER (WHERE p.kind = 'stochastic')
+          FROM optim.plan_evaluation e JOIN optim.plan p USING (plan_id)
+          WHERE p.study = 'bt_2024-01-14' AND e.demand_set = 'actual' AND e.warehouse = 'ALL'
+        format: thousands
+
+  - id: page_context_forecast
+    question: What is the total forecast for this warehouse over the test period?
+    context: the Forecast page; warehouse Munich_1
+    tools: [get_forecast]
+    expect:
+      - sql: >
+          SELECT sum(yhat) FROM forecast.final_forecast f JOIN forecast.final_run r USING (run_name)
+          WHERE warehouse = 'Munich_1'
+            AND r.created_at = (SELECT max(created_at) FROM forecast.final_run)
+        format: thousands
 
   - id: out_of_scope_capital
     question: What is the capital of Australia?

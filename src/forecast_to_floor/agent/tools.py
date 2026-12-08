@@ -46,6 +46,24 @@ def _payload(kind: str, df: pd.DataFrame | None = None, **extra: Any) -> str:
 
 
 DEMAND_SETS = {"oos": "forecast_scenarios", "actual": "actual_demand"}
+DAY_NAMES = {
+    "mo": "Mon",
+    "tu": "Tue",
+    "we": "Wed",
+    "th": "Thu",
+    "fr": "Fri",
+    "sa": "Sat",
+    "su": "Sun",
+}
+
+
+def days_off(pattern: str) -> str:
+    """Spell out a roster pattern: 'off_mosu' -> 'Mon and Sun'."""
+    body = pattern.removeprefix("off_")
+    days = [
+        DAY_NAMES[body[i : i + 2]] for i in range(0, len(body), 2) if body[i : i + 2] in DAY_NAMES
+    ]
+    return " and ".join(days)
 
 
 def plan_comparison(evals: pd.DataFrame) -> dict[str, Any]:
@@ -58,8 +76,16 @@ def plan_comparison(evals: pd.DataFrame) -> dict[str, Any]:
             continue
         det, sto = cost["deterministic"], cost["stochastic"]
         pct = round((sto - det) / det * 100, 2) if det else None
+        cheaper, dearer = "stochastic", "deterministic"
+        if sto >= det:
+            cheaper, dearer = dearer, cheaper
+        gap = abs(sto - det)
+        verdict = f"The {cheaper} plan was cheaper than the {dearer} plan by EUR {gap:,.0f}"
+        if pct is not None:
+            verdict += f" ({abs(pct):.2f}%)"
         out[DEMAND_SETS.get(str(demand_set), str(demand_set))] = {
-            "cheaper_plan": "stochastic" if sto < det else "deterministic",
+            "verdict": verdict,
+            "cheaper_plan": cheaper,
             "deterministic_cost": round(det),
             "stochastic_cost": round(sto),
             "stochastic_minus_deterministic": round(sto - det),
@@ -215,10 +241,14 @@ def build_tools(engine: Engine) -> list[BaseTool]:
 
     @tool
     def get_roster(plan_id: str, warehouse: str) -> str:
-        """Permanent workers per shift and weekly pattern (e.g. off_sasu = Saturday and Sunday
-        off) for one plan ('<study>:deterministic' or '<study>:stochastic') and warehouse."""
+        """Permanent workers per shift and weekly pattern for one plan ('<study>:deterministic'
+        or '<study>:stochastic') and warehouse. Each row spells out its days off; use the
+        precomputed shift_totals rather than adding rows up."""
         df = repo.plan_roster(engine, plan_id)
-        return _payload("table", df[df["warehouse"] == warehouse])
+        df = df[df["warehouse"] == warehouse].copy()
+        df.insert(list(df.columns).index("pattern") + 1, "days_off", df["pattern"].map(days_off))
+        totals = {str(k): int(v) for k, v in df.groupby("shift")["workers"].sum().items()}
+        return _payload("table", df, shift_totals=totals, total_workers=int(df["workers"].sum()))
 
     @tool
     def run_staffing_what_if(

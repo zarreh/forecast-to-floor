@@ -57,7 +57,7 @@ def test_page_context_is_appended_to_the_system_prompt() -> None:
     prompt = _prompt_seen({PAGE_CONTEXT_KEY: "Forecast page; warehouse: Munich_1"})
     assert prompt.startswith("BASE PROMPT")
     assert "the user is viewing Forecast page; warehouse: Munich_1." in prompt
-    assert "take every number from a tool call" in prompt
+    assert "still take every number from a tool call" in prompt
 
 
 def test_no_page_context_leaves_the_prompt_unchanged() -> None:
@@ -110,6 +110,13 @@ def test_forecast_tool_reports_unknown_warehouse_instead_of_crashing() -> None:
     assert totals["kind"] == "table" and totals["n_rows"] == 7
 
 
+def test_roster_patterns_are_spelled_out() -> None:
+    from forecast_to_floor.agent.tools import days_off
+
+    assert days_off("off_mosu") == "Mon and Sun"
+    assert days_off("off_sasu") == "Sat and Sun"
+
+
 def test_plan_comparison_names_the_cheaper_plan_per_demand_set() -> None:
     from forecast_to_floor.agent.tools import plan_comparison
 
@@ -125,4 +132,7 @@ def test_plan_comparison_names_the_cheaper_plan_per_demand_set() -> None:
     assert out["forecast_scenarios"]["stochastic_minus_deterministic"] == -10
     assert out["actual_demand"]["cheaper_plan"] == "deterministic"
     assert out["actual_demand"]["stochastic_minus_deterministic_pct"] == 20.0
+    assert out["actual_demand"]["verdict"] == (
+        "The deterministic plan was cheaper than the stochastic plan by EUR 10 (20.00%)"
+    )
     assert plan_comparison(evals[evals["kind"] == "stochastic"]) == {}
