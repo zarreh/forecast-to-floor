@@ -1,0 +1,9 @@
+ Usage: f2f forecast leaderboard [OPTIONS]
+
+ Print stored backtest results ranked by mean WMAPE across origins.
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --round        <str>   Filter by round                                                   │
+│ --split        <str>   tuning, confirm or all [default: tuning]                          │
+│ --help         <bool>  Show this message and exit.                                       │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

@@ -1,0 +1,11 @@
+ Usage: f2f data fetch [OPTIONS]
+
+ Download (or copy) the competition files into data/raw and verify checksums.
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --from-dir                  <path>  Copy the original CSVs from this folder instead of   │
+│                                     using Kaggle.                                        │
+│ --force       --no-force    <bool>  Re-fetch even if verified files exist.               │
+│                                     [default: no-force]                                  │
+│ --help                      <bool>  Show this message and exit.                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

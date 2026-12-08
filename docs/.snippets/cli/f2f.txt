@@ -1,0 +1,17 @@
+ Usage: f2f [OPTIONS] COMMAND [ARGS]...
+
+ Forecast-to-Floor command line.
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --install-completion        <bool>  Install completion for the current shell.            │
+│ --show-completion           <bool>  Show completion for the current shell, to copy it or │
+│                                     customize the installation.                          │
+│ --help                      <bool>  Show this message and exit.                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ───────────────────────────────────────────────────────────────────────────────╮
+│ version   Print the package version.                                                     │
+│ data      Raw data acquisition.                                                          │
+│ db        Database migrations and loading.                                               │
+│ forecast  Forecast experiments.                                                          │
+│ optim     Staffing optimisation.                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

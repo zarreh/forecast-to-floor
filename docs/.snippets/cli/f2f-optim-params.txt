@@ -1,0 +1,8 @@
+ Usage: f2f optim params [OPTIONS]
+
+ Generate synthetic operations parameters from configs/optim.yaml and save them.
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --days        <int>   Size capacities on the last N days [default: 90]                   │
+│ --help        <bool>  Show this message and exit.                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

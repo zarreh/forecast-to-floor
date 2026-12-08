@@ -1,0 +1,14 @@
+ Usage: f2f forecast tune [OPTIONS] {engine_name}
+
+ Tune on the tuning origins; writes configs/experiments/r3_tuned_<engine>.yaml.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────────────────╮
+│ *    engine_name      <str>  lightgbm or xgboost [required]                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --trials               <int>   Number of Optuna trials [default: 40]                     │
+│ --study                <str>   Study name (resumes if it exists)                         │
+│ --base-features        <str>   Fixed feature settings as JSON, e.g. '{"origin_stride":   │
+│                                2}'                                                       │
+│ --help                 <bool>  Show this message and exit.                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

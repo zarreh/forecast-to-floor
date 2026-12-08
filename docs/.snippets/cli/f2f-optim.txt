@@ -1,0 +1,12 @@
+ Usage: f2f optim [OPTIONS] COMMAND [ARGS]...
+
+ Staffing optimisation.
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --help        <bool>  Show this message and exit.                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ───────────────────────────────────────────────────────────────────────────────╮
+│ params  Generate synthetic operations parameters from configs/optim.yaml and save them.  │
+│ study   Deterministic vs stochastic staffing plans, evaluated out of sample (and on      │
+│         actuals).                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

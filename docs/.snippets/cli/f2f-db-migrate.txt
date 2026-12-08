@@ -1,0 +1,8 @@
+ Usage: f2f db migrate [OPTIONS]
+
+ Apply Alembic migrations (creates schemas and tables).
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --revision        <str>   [default: head]                                                │
+│ --help            <bool>  Show this message and exit.                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

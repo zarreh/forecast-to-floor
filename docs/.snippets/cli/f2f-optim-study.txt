@@ -1,0 +1,14 @@
+ Usage: f2f optim study [OPTIONS]
+
+ Deterministic vs stochastic staffing plans, evaluated out of sample (and on actuals).
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ *  --name               <str>   Study name, e.g. test_period or bt_2024-01-14 [required] │
+│    --origin             <str>   Backtest origin (YYYY-MM-DD); omit to plan the Kaggle    │
+│                                 test period                                              │
+│    --setup              <str>   round:setup whose forecasts to plan from (default:       │
+│                                 final)                                                   │
+│    --n-scenarios        <int>   Scenarios in the stochastic plan [default: 30]           │
+│    --n-eval             <int>   Out-of-sample evaluation scenarios [default: 200]        │
+│    --help               <bool>  Show this message and exit.                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

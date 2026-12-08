@@ -1,0 +1,7 @@
+ Usage: f2f db load [OPTIONS]
+
+ Load data/raw CSVs into the raw and core schemas (idempotent).
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --help        <bool>  Show this message and exit.                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

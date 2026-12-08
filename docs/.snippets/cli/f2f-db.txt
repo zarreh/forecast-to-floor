@@ -1,0 +1,11 @@
+ Usage: f2f db [OPTIONS] COMMAND [ARGS]...
+
+ Database migrations and loading.
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --help        <bool>  Show this message and exit.                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ───────────────────────────────────────────────────────────────────────────────╮
+│ migrate  Apply Alembic migrations (creates schemas and tables).                          │
+│ load     Load data/raw CSVs into the raw and core schemas (idempotent).                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

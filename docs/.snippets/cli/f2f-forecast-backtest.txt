@@ -1,0 +1,14 @@
+ Usage: f2f forecast backtest [OPTIONS] {experiment}
+
+ Run every setup of an experiment round through the rolling-origin backtest.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────────────────╮
+│ *    experiment      <path>  Experiment YAML in configs/experiments/ [required]          │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --split                    <str>        tuning, confirm or all (default: from the file)  │
+│ --only                     <list[str]>  Run only these setup names                       │
+│ --mlflow    --no-mlflow    <bool>       Log runs to MLflow [default: mlflow]             │
+│ --store     --no-store     <bool>       Save results to Postgres [default: store]        │
+│ --help                     <bool>       Show this message and exit.                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

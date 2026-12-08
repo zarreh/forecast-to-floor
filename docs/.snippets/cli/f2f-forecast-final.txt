@@ -1,0 +1,11 @@
+ Usage: f2f forecast final [OPTIONS] {setup}
+
+ Refit the selected setup on all history and forecast the Kaggle test period.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────────────────╮
+│ *    setup      <str>  round:setup (single model or r4_ensembles:<name>) [required]      │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --run-name        <str>   Name of the final run [default: final]                         │
+│ --help            <bool>  Show this message and exit.                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

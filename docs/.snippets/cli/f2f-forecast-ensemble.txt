@@ -1,0 +1,15 @@
+ Usage: f2f forecast ensemble [OPTIONS] {name}
+
+ Combine stored backtests; tuning is scored leave-one-origin-out.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────────────────╮
+│ *    name      <str>  Name of the ensemble setup [required]                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ *  --member                   <list[str]>  Member as round:setup (repeat) [required]     │
+│    --method                   <str>        mean, inverse_wmape or optimized              │
+│                                            [default: optimized]                          │
+│    --round                    <str>        [default: r4_ensembles]                       │
+│    --mlflow    --no-mlflow    <bool>       Log runs to MLflow [default: mlflow]          │
+│    --help                     <bool>       Show this message and exit.                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
