@@ -110,6 +110,16 @@ def test_forecast_tool_reports_unknown_warehouse_instead_of_crashing() -> None:
     assert totals["kind"] == "table" and totals["n_rows"] == 7
 
 
+def test_payload_dates_are_plain_days() -> None:
+    import datetime as dt
+
+    from forecast_to_floor.agent.tools import _payload
+
+    df = pd.DataFrame({"date": [dt.date(2023, 12, 23)], "ts": [pd.Timestamp("2024-01-19")]})
+    row = json.loads(_payload("table", df))["rows"][0]
+    assert row == {"date": "2023-12-23", "ts": "2024-01-19"}
+
+
 def test_roster_patterns_are_spelled_out() -> None:
     from forecast_to_floor.agent.tools import days_off
 

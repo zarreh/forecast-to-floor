@@ -27,9 +27,10 @@ def _records(df: pd.DataFrame, limit: int = MAX_ROWS_TO_MODEL) -> list[dict[str,
         elif pd.api.types.is_float_dtype(out[col]):
             out[col] = out[col].round(4)
     records: list[dict[str, Any]] = json.loads(out.to_json(orient="records", date_format="iso"))
+    # Plain `date` values (from SQL) serialise as midnight timestamps, with or without a "Z".
     for r in records:
         for k, v in r.items():
-            if isinstance(v, str) and len(v) == 24 and v.endswith("T00:00:00.000Z"):
+            if isinstance(v, str) and v[10:] in ("T00:00:00.000", "T00:00:00.000Z"):
                 r[k] = v[:10]
     return records
 
