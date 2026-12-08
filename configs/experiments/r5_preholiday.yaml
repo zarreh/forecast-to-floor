@@ -1,0 +1,79 @@
+round: r5_preholiday
+description: >
+  Round 5a: pre-holiday features on the two tuned tree models. holiday_ahead adds which
+  holiday group is coming next, shop closures and the length of the coming run of days off;
+  holiday_event adds the same holiday's effect one year earlier (aligned by holiday, so Easter
+  moves correctly). Each model is re-run unchanged as the in-round reference.
+split: tuning
+
+x-groups:
+  base: &base_groups [calendar, holiday, history, yoy, user_activity, static]
+  ahead: &ahead_groups [calendar, holiday, history, yoy, user_activity, static, holiday_ahead]
+  event: &event_groups [calendar, holiday, history, yoy, user_activity, static, holiday_event]
+  both: &both_groups
+    [calendar, holiday, history, yoy, user_activity, static, holiday_ahead, holiday_event]
+
+x-lightgbm: &lightgbm
+  type: lightgbm
+  params:
+    learning_rate: 0.07467861586770545
+    n_estimators: 1700
+    num_leaves: 21
+    min_child_samples: 34
+    subsample: 0.5212399326178715
+    colsample_bytree: 0.3243582186713498
+    reg_lambda: 2.558439676830254
+    objective: huber
+    weight_by_level: true
+    alpha: 0.06382122880735847
+
+x-lightgbm-features: &lightgbm_features
+  target: log_ratio
+  recency_halflife_days: 730
+  origin_stride: 5
+  level_window: 14
+
+x-xgboost: &xgboost
+  type: xgboost
+  params:
+    learning_rate: 0.0553181474859379
+    n_estimators: 3000
+    max_depth: 5
+    min_child_weight: 135.63138762627048
+    subsample: 0.921403793445098
+    colsample_bytree: 0.9284917497903249
+    reg_lambda: 4.341245759027455
+    reg_alpha: 0.890410613813928
+    objective: reg:squarederror
+    weight_by_level: false
+
+x-xgboost-features: &xgboost_features
+  target: log_ratio
+  origin_stride: 10
+  level_window: 14
+
+setups:
+  - <<: *lightgbm
+    name: lgbm_ref
+    features: {<<: *lightgbm_features, groups: *base_groups}
+  - <<: *lightgbm
+    name: lgbm_ahead
+    features: {<<: *lightgbm_features, groups: *ahead_groups}
+  - <<: *lightgbm
+    name: lgbm_event
+    features: {<<: *lightgbm_features, groups: *event_groups}
+  - <<: *lightgbm
+    name: lgbm_ahead_event
+    features: {<<: *lightgbm_features, groups: *both_groups}
+  - <<: *xgboost
+    name: xgb_ref
+    features: {<<: *xgboost_features, groups: *base_groups}
+  - <<: *xgboost
+    name: xgb_ahead
+    features: {<<: *xgboost_features, groups: *ahead_groups}
+  - <<: *xgboost
+    name: xgb_event
+    features: {<<: *xgboost_features, groups: *event_groups}
+  - <<: *xgboost
+    name: xgb_ahead_event
+    features: {<<: *xgboost_features, groups: *both_groups}
