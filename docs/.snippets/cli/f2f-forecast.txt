@@ -10,9 +10,11 @@
 │ tune         Tune on the tuning origins; writes                                          │
 │              configs/experiments/r3_tuned_<engine>.yaml.                                 │
 │ ensemble     Combine stored backtests; tuning is scored leave-one-origin-out.            │
-│ final        Refit the selected setup on all history and forecast the Kaggle test        │
-│              period.                                                                     │
+│ final        Refit the selected setup on all history, forecast the Kaggle test period,   │
+│              explain it.                                                                 │
 │ submit       Late-submit to Kaggle and store the score (or record scores from a manual   │
 │              upload).                                                                    │
+│ explain      Explain a stored final forecast with TreeSHAP (refits its tree members      │
+│              only).                                                                      │
 │ leaderboard  Print stored backtest results ranked by mean WMAPE across origins.          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯

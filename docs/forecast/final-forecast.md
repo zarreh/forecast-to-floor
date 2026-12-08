@@ -12,8 +12,13 @@ backtests ([Uncertainty](uncertainty.md)).
 
 ```bash
 uv run f2f forecast final r5_ensembles:r5_gbm_tft_both --run-name final_v2  # forecast.final_run / final_forecast
+uv run f2f forecast explain                                # re-explain a stored run (final does it already)
 uv run f2f forecast submit                                 # late-submit the latest run, store the score
 ```
+
+Each forecast day is also split into what drove it: the recent level, the tree models' feature
+families and the TFT's share, in orders and adding up exactly to the forecast
+([Explainability](explainability.md#why-this-forecast-shap)).
 
 <figure class="fig" markdown>
 ![Final forecast for the Kaggle test period](../assets/figures/final-forecast-light.png#only-light){ loading=lazy }

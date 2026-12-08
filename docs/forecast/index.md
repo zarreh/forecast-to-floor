@@ -60,7 +60,7 @@ The real test score is still pending (a Kaggle late submission), so treat these 
 
 -   :material-magnify: **[Explainability](explainability.md)**
 
-    What the tuned LightGBM uses, by feature and family.
+    What the models use on average (gain), and why each forecast day is what it is (SHAP).
 
 -   :material-chart-bell-curve: **[Uncertainty](uncertainty.md)**
 

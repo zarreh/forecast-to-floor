@@ -1,6 +1,6 @@
 ---
 title: "Explainability"
-description: "What the tuned LightGBM uses, by feature and by feature family."
+description: "Gain importance of the tree models, and exact SHAP explanations of every forecast day in orders."
 ---
 
 # Explainability
@@ -36,3 +36,69 @@ coloured by family. Right: importance summed by family.
     (+0.28 pp), because holidays are rare, high-leverage days and gain is dominated by the many
     ordinary days. Use importance to understand *what the model looks at* and ablations to decide
     *what to keep*.
+
+## Why this forecast? (SHAP)
+
+Gain importance describes a model on average. To answer *why is Prague_1's Easter Monday
+forecast 8,828 orders?*, every day of the test-period forecast is split into additive parts, in
+orders, that add up exactly to the stored forecast:
+
+$$
+\underbrace{\text{recent level}}_{10{,}135}
++ \underbrace{\text{model baseline}}_{+129}
++ \underbrace{\textstyle\sum \text{feature families}}_{-1{,}849}
++ \underbrace{\text{TFT blend}}_{+413}
+= \underbrace{\text{final forecast}}_{8{,}828}
+$$
+
+For that day the model attributes −734 orders to holidays and closures (`holiday_group = easter`
+alone −871, partly offset by `shops_closed = yes` at +233), −489 to the calendar (first day of
+the month, early April) and −245 to Prague_1's own pattern.
+
+**How it is computed.**
+
+1. **Exact TreeSHAP per tree member.** LightGBM (`pred_contrib`) and XGBoost (`pred_contribs`)
+   compute exact Shapley values natively for the 397 test rows, categorical features included,
+   so no extra library is needed. The values of each row add up to the model's raw output; the
+   largest gap is below 10⁻⁶.
+2. **From log space to orders, exactly.** Both tree families predict
+   \(\log(\hat y / \text{level})\), so their SHAP values add up to that log ratio. With the
+   logarithmic mean \(\Lambda = (\hat y - \text{level}) / \ln(\hat y / \text{level})\), each
+   value \(\phi_f\) becomes \(\Lambda \phi_f\) orders: the sign is kept and the parts add up to
+   \(\hat y - \text{level}\) exactly. This is the LMDI split used in index-number analysis. The
+   model's expected value becomes the *model baseline*.
+3. **Averaged over members.** The four tree members (two LightGBM, two XGBoost seeds) are
+   averaged with their ensemble weights, a feature one member lacks counting as zero for it.
+   Features are then grouped into eight families, because correlated features (the rolling
+   levels, the same-weekday means) split credit between them in ways that are hard to read
+   one by one.
+4. **Reconciled with the ensemble.** The two TFT members (a third of the weight) are not tree
+   models. The difference between the final forecast and the tree models' forecast,
+   \(\tfrac13(\hat y_{\text{TFT}} - \hat y_{\text{trees}})\), is shown as one *TFT blend* term,
+   explicitly not explained.
+
+| Family | Features |
+| --- | --- |
+| Recent pattern | rolling levels, last day, same-weekday means, volatility, 28-day trend |
+| Calendar | weekday, day of month, month, week, annual Fourier terms |
+| Holidays & closures | holiday flags and group, days to/from the nearest day off, Easter and Christmas windows, next closure ahead |
+| Last year | orders on the same day a year (and two years) ago, year-on-year growth |
+| Trend & age | 91-day growth trend, days of history (young warehouses) |
+| User activity | user-activity momentum and activity per order, at the cutoff |
+| Warehouse | warehouse and country |
+| Horizon | days ahead of the cutoff |
+
+The explanations live in `forecast.final_explanation` (one row per warehouse and day) and
+`forecast.final_contribution` (one row per feature, with its readable value and family).
+`f2f forecast final` writes them for the models it has just fitted. `final_v2` predates them, so
+`f2f forecast explain` refitted its four tree members on the same data with the same seeds; a
+refit reproduces the stored backtest predictions to the order (difference 0.0 at the
+2024-01-14 confirm origin), so the explanation is of the very models that made the forecast.
+
+!!! warning "Attribution, not causation"
+    SHAP says how *the model* arrived at a number, not how the world works. "The model attributes
+    −871 orders to the Easter holiday group" is supported; "Easter lowers demand by 871 orders" is
+    not. The TFT share is not explained at all, and features that move together (levels, weekday
+    means) share credit somewhat arbitrarily, which is why the dashboard and the analyst talk in
+    families. Explanations are computed after model selection, on the final model, and are never
+    used for tuning or feature choice.

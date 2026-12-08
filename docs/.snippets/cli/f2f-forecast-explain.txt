@@ -1,0 +1,11 @@
+ Usage: f2f forecast explain [OPTIONS]
+
+ Explain a stored final forecast with TreeSHAP (refits its tree members only).
+
+ New runs from `f2f forecast final` are explained as they are made; use this for older
+ runs.
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --run-name        <str>   Final run to explain (default: the latest)                     │
+│ --help            <bool>  Show this message and exit.                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

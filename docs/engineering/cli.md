@@ -89,6 +89,12 @@ flowchart LR
     --8<-- "docs/.snippets/cli/f2f-forecast-final.txt"
     ```
 
+??? abstract "`f2f forecast explain`"
+
+    ```text
+    --8<-- "docs/.snippets/cli/f2f-forecast-explain.txt"
+    ```
+
 ??? abstract "`f2f forecast submit`"
 
     ```text

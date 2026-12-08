@@ -195,7 +195,7 @@ def forecast_final(
     setup: Annotated[str, typer.Argument(help="round:setup of a single model or an ensemble")],
     run_name: Annotated[str, typer.Option(help="Name of the final run")] = "final",
 ) -> None:
-    """Refit the selected setup on all history and forecast the Kaggle test period."""
+    """Refit the selected setup on all history, forecast the Kaggle test period, explain it."""
     from forecast_to_floor.db.engine import get_engine
     from forecast_to_floor.forecast.final import SUBMISSION_DIR, make_final_forecast
 
@@ -232,6 +232,40 @@ def forecast_submit(
         return
     scores = submit_to_kaggle(engine, run_name)
     typer.echo(f"Kaggle MAPE: public={scores['public']} private={scores['private']}")
+
+
+@forecast_app.command("explain")
+def forecast_explain(
+    run_name: Annotated[
+        str | None, typer.Option(help="Final run to explain (default: the latest)")
+    ] = None,
+) -> None:
+    """Explain a stored final forecast with TreeSHAP (refits its tree members only).
+
+    New runs from `f2f forecast final` are explained as they are made; use this for older runs.
+    """
+    from forecast_to_floor.db.engine import get_engine
+    from forecast_to_floor.forecast.final import explain_final_run
+    from forecast_to_floor.repository import final_run
+
+    engine = get_engine()
+    if run_name is None:
+        latest = final_run(engine)
+        if latest is None:
+            raise typer.BadParameter("No final run stored; run `f2f forecast final` first.")
+        run_name = str(latest["run_name"])
+    summary = explain_final_run(engine, run_name)
+    typer.echo(
+        f"Explained {summary['rows']} rows of {run_name}: tree members carry "
+        f"{summary['tree_share']:.0%} of the ensemble, blend = {summary['blend'] or 'none'}, "
+        f"largest TreeSHAP gap {summary['max_shap_error']:.1g}"
+    )
+    ratio = summary["implied_other_over_trees"]
+    if ratio is not None:
+        typer.echo(
+            f"Implied {summary['blend']} forecast / tree forecast: median {ratio['50%']:.3f}, "
+            f"range {ratio['min']:.3f} to {ratio['max']:.3f}"
+        )
 
 
 @forecast_app.command("leaderboard")

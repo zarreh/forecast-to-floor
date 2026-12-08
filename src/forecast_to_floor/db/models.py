@@ -203,6 +203,80 @@ class FinalForecast(Base):
     p90: Mapped[float] = mapped_column(Float)
 
 
+class FinalExplainRun(Base):
+    __tablename__ = "final_explain_run"
+    __table_args__ = {
+        "schema": "forecast",
+        "comment": "How a final forecast was explained: method, tree members and checks.",
+    }
+
+    run_name: Mapped[str] = mapped_column(
+        ForeignKey("forecast.final_run.run_name", ondelete="CASCADE"), primary_key=True
+    )
+    method: Mapped[str] = mapped_column(String(128))
+    tree_members: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, comment="Explained tree members and their ensemble weights"
+    )
+    tree_share: Mapped[float] = mapped_column(
+        Float, comment="Weight of the tree members in the ensemble (0 to 1)"
+    )
+    blend_label: Mapped[str] = mapped_column(
+        String(64), comment="Non-tree members whose share is the blend term, e.g. TFT"
+    )
+    refit: Mapped[bool] = mapped_column(
+        Boolean, comment="Tree members were refitted (same data and seeds) to explain them"
+    )
+    max_shap_error: Mapped[float] = mapped_column(
+        Float, comment="Largest gap between summed TreeSHAP values and a prediction"
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FinalExplanation(Base):
+    __tablename__ = "final_explanation"
+    __table_args__ = {
+        "schema": "forecast",
+        "comment": "Final forecast per day: level + baseline + features + blend = yhat (orders).",
+    }
+
+    run_name: Mapped[str] = mapped_column(
+        ForeignKey("forecast.final_explain_run.run_name", ondelete="CASCADE"), primary_key=True
+    )
+    warehouse: Mapped[str] = mapped_column(String(32), primary_key=True)
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    level: Mapped[float] = mapped_column(
+        Float, comment="Recent level: mean daily orders over the 14 days to the cutoff"
+    )
+    baseline: Mapped[float] = mapped_column(
+        Float, comment="Tree models' expected value relative to the level, in orders"
+    )
+    trees_yhat: Mapped[float] = mapped_column(Float, comment="Weighted tree-model forecast")
+    blend: Mapped[float] = mapped_column(
+        Float, comment="Final minus tree forecast: what the non-tree members (TFT) add"
+    )
+    yhat: Mapped[float] = mapped_column(Float, comment="Final forecast (orders)")
+
+
+class FinalContribution(Base):
+    __tablename__ = "final_contribution"
+    __table_args__ = {
+        "schema": "forecast",
+        "comment": "TreeSHAP contribution of each feature to a final forecast day, in orders.",
+    }
+
+    run_name: Mapped[str] = mapped_column(
+        ForeignKey("forecast.final_explain_run.run_name", ondelete="CASCADE"), primary_key=True
+    )
+    warehouse: Mapped[str] = mapped_column(String(32), primary_key=True)
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    feature: Mapped[str] = mapped_column(String(64), primary_key=True)
+    family: Mapped[str] = mapped_column(String(32), comment="Display family, e.g. Calendar")
+    value: Mapped[str | None] = mapped_column(String(64), comment="Feature value, readable")
+    contribution: Mapped[float] = mapped_column(
+        Float, comment="Orders this feature adds (+) or removes (-), weighted over tree members"
+    )
+
+
 # --------------------------------------------------------------------------- optim schema
 
 

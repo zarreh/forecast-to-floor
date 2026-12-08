@@ -57,7 +57,7 @@ uv run f2f forecast ensemble r5_gbm_tft_both --method family_mean --round r5_ens
     --member r5_young_ablation:lgbm_trend_only_s42 --member r5_young_ablation:lgbm_trend_only_s1 \
     --member r5_young:xgb_young_feats_s42 --member r5_young:xgb_young_feats_s1 \
     --member r5_tft:tft_ahead --member r1_families:tft
-uv run f2f forecast final r5_ensembles:r5_gbm_tft_both --run-name final_v2  # test-period forecast
+uv run f2f forecast final r5_ensembles:r5_gbm_tft_both --run-name final_v2  # test-period forecast + SHAP
 uv run f2f optim params && uv run f2f optim study --name test_period     # staffing plans
 ```
 

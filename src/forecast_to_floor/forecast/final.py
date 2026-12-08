@@ -19,8 +19,16 @@ import pandas as pd
 from sqlalchemy import Engine, Float, text
 from sqlalchemy.dialects.postgresql import JSONB
 
-from forecast_to_floor.forecast.backtest import forecast_future
+from forecast_to_floor.forecast.backtest import fit_future
+from forecast_to_floor.forecast.explain import (
+    MemberExplanation,
+    blend_label,
+    combine,
+    explain_member,
+    store_explanation,
+)
 from forecast_to_floor.forecast.models import ModelSpec, build_factory
+from forecast_to_floor.forecast.models.gbm import GBMForecaster
 from forecast_to_floor.forecast.panel import Panel
 from forecast_to_floor.forecast.store import load_predictions
 from forecast_to_floor.forecast.uncertainty import ErrorModel, intervals
@@ -81,6 +89,9 @@ def make_final_forecast(
 ) -> pd.DataFrame:
     """Refit the selected setup on all history and forecast the Kaggle test rows.
 
+    The tree members are explained as they are fitted (TreeSHAP, see
+    :mod:`forecast_to_floor.forecast.explain`) and stored next to the forecast.
+
     Args:
         engine: Database engine.
         label: ``round:setup`` of a single model or an ensemble.
@@ -97,12 +108,20 @@ def make_final_forecast(
     )
     weights, spec = resolve_members(engine, label)
     parts = []
+    explained: list[tuple[MemberExplanation, float]] = []
+    trees: dict[str, float] = {}
+    others: list[str] = []
     for member, weight in weights.items():
         if weight <= 0:
             continue
         start = time.time()
-        pred = forecast_future(build_factory(member_spec(engine, member)), panel, targets)
+        model, pred = fit_future(build_factory(member_spec(engine, member)), panel, targets)
         parts.append(pred.assign(yhat=pred["yhat"] * weight))
+        if isinstance(model, GBMForecaster):
+            explained.append((explain_member(model), weight))
+            trees[member] = weight
+        else:
+            others.append(member_spec(engine, member).type)
         print(f"  {member:<40} weight {weight:.3f}  [{time.time() - start:.0f}s]")
     combined = (
         pd.concat(parts).groupby(["warehouse", "date", "horizon"])["yhat"].sum().reset_index()
@@ -166,8 +185,80 @@ def make_final_forecast(
             },
         )
         rows.to_sql("final_forecast", conn, schema="forecast", if_exists="append", index=False)
+    if explained:
+        total = sum(w for w in weights.values() if w > 0)
+        explanation = combine(explained, out[["warehouse", "date", "yhat"]], total)
+        store_explanation(engine, run_name, explanation, trees, blend_label(others), refit=False)
     write_submission(out, run_name)
     return out
+
+
+TREE_TYPES = ("lightgbm", "xgboost")
+
+
+def explain_final_run(engine: Engine, run_name: str) -> dict[str, Any]:
+    """Explain a stored final forecast by refitting its tree members (same data and seeds).
+
+    The tree members are deterministic, so the refit reproduces the forecasts the run blended;
+    the stored forecast, TFT members and staffing plans are left untouched.
+
+    Returns:
+        A summary: members, tree share, TreeSHAP local accuracy and the implied non-tree mean.
+    """
+    run = pd.read_sql(
+        text("SELECT setup, cutoff FROM forecast.final_run WHERE run_name = :r"),
+        engine,
+        params={"r": run_name},
+    )
+    if run.empty:
+        raise ValueError(f"No final run named {run_name!r}")
+    panel = Panel.from_db(engine)
+    cutoff = panel.orders["date"].max().date()
+    if cutoff != run["cutoff"].iloc[0]:
+        raise RuntimeError(
+            f"The data now ends {cutoff}, the run was cut at {run['cutoff'].iloc[0]}"
+        )
+    targets = pd.read_sql(
+        "SELECT id, warehouse, date FROM core.forecast_target", engine, parse_dates=["date"]
+    )
+    final = pd.read_sql(
+        text("SELECT warehouse, date, yhat FROM forecast.final_forecast WHERE run_name = :r"),
+        engine,
+        params={"r": run_name},
+        parse_dates=["date"],
+    )
+    weights, _ = resolve_members(engine, str(run["setup"].iloc[0]))
+    weights = {m: w for m, w in weights.items() if w > 0}
+    explained: list[tuple[MemberExplanation, float]] = []
+    trees: dict[str, float] = {}
+    others: list[str] = []
+    for member, weight in weights.items():
+        spec = member_spec(engine, member)
+        if spec.type not in TREE_TYPES:
+            others.append(spec.type)
+            continue
+        start = time.time()
+        model, _ = fit_future(build_factory(spec), panel, targets)
+        if not isinstance(model, GBMForecaster):
+            raise TypeError(f"{member} is not a tree model")
+        explained.append((explain_member(model), weight))
+        trees[member] = weight
+        print(f"  {member:<40} weight {weight:.3f}  [{time.time() - start:.0f}s]")
+    explanation = combine(explained, final, sum(weights.values()))
+    store_explanation(engine, run_name, explanation, trees, blend_label(others), refit=True)
+    rows = explanation.rows
+    share = explanation.tree_share
+    implied = (rows["yhat"] - share * rows["trees_yhat"]) / (1 - share) if share < 1 else None
+    return {
+        "tree_members": trees,
+        "tree_share": share,
+        "blend": blend_label(others),
+        "max_shap_error": explanation.max_error,
+        "rows": len(rows),
+        "implied_other_over_trees": (
+            None if implied is None else (implied / rows["trees_yhat"]).describe().to_dict()
+        ),
+    }
 
 
 def write_submission(forecast: pd.DataFrame, run_name: str) -> Path:

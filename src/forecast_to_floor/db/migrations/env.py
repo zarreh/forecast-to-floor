@@ -16,12 +16,17 @@ target_metadata = Base.metadata
 VERSION_TABLE_SCHEMA = "app"
 # Tables in these schemas are written by loaders (pandas), not managed by migrations.
 UNMANAGED_SCHEMAS = {"raw"}
+# LangGraph's Postgres checkpointer creates and migrates its own tables in ``app``.
+CHECKPOINT_PREFIX = "checkpoint"
 
 
 def include_object(obj, name, type_, reflected, compare_to):  # type: ignore[no-untyped-def]
     schema = getattr(obj, "schema", None)
+    table = obj.table if hasattr(obj, "table") else obj
     if schema is None and hasattr(obj, "table"):
         schema = obj.table.schema
+    if schema == VERSION_TABLE_SCHEMA and str(table.name).startswith(CHECKPOINT_PREFIX):
+        return False
     return schema not in UNMANAGED_SCHEMAS
 
 

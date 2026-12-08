@@ -211,13 +211,15 @@ def combine(
     rows["yhat"] = final_yhat.to_numpy()
     rows["blend"] = rows["yhat"] - rows["trees_yhat"]
 
-    long = contributions.assign(warehouse=keys["warehouse"], date=keys["date"]).melt(
-        id_vars=["warehouse", "date"], var_name="feature", value_name="contribution"
+    # Feature columns include "warehouse", so the row keys melt under names no feature uses.
+    ids = {"_wh": keys["warehouse"], "_day": keys["date"]}
+    long = contributions.assign(**ids).melt(
+        id_vars=list(ids), var_name="feature", value_name="contribution"
     )
-    shown = inputs.assign(warehouse=keys["warehouse"], date=keys["date"]).melt(
-        id_vars=["warehouse", "date"], var_name="feature", value_name="raw"
+    shown = inputs.assign(**ids).melt(id_vars=list(ids), var_name="feature", value_name="raw")
+    long = long.merge(shown, on=[*ids, "feature"]).rename(
+        columns={"_wh": "warehouse", "_day": "date"}
     )
-    long = long.merge(shown, on=["warehouse", "date", "feature"])
     long["value"] = [format_value(f, v) for f, v in zip(long["feature"], long["raw"], strict=True)]
     long["family"] = long["feature"].map(feature_family)
     return Explanation(

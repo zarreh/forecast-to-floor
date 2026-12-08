@@ -135,8 +135,16 @@ def _member(
 
 
 def test_combine_reconciles_with_the_final_forecast() -> None:
-    lgbm = _member([110.0, 90.0], [2.0, -1.0], {"dow": [5.0, -4.0], "holiday": [3.0, -5.0]})
-    xgb = _member([120.0, 80.0], [1.0, 0.0], {"dow": [9.0, -10.0], "wh_age_days": [10.0, -10.0]})
+    lgbm = _member(
+        [110.0, 90.0],
+        [2.0, -1.0],
+        {"dow": [2.0, -4.0], "holiday": [3.0, -5.0], "warehouse": [3.0, 0.0]},
+    )
+    xgb = _member(
+        [120.0, 80.0],
+        [1.0, 0.0],
+        {"dow": [6.0, -10.0], "wh_age_days": [10.0, -10.0], "warehouse": [3.0, 0.0]},
+    )
     final = pd.DataFrame(
         {
             "warehouse": "A",
@@ -156,7 +164,13 @@ def test_combine_reconciles_with_the_final_forecast() -> None:
     age = out.contributions.query("feature == 'wh_age_days'")["contribution"].to_numpy()
     np.testing.assert_allclose(age, [5.0, -5.0])
     assert out.tree_share == pytest.approx(2 / 3)
-    assert set(out.contributions["family"]) == {"Calendar", "Holidays & closures", "Trend & age"}
+    assert set(out.contributions["family"]) == {
+        "Calendar",
+        "Holidays & closures",
+        "Trend & age",
+        "Warehouse",
+    }
+    assert set(out.contributions["warehouse"]) == {"A"}
     assert out.contributions.query("feature == 'holiday'")["value"].tolist() == ["yes", "yes"]
 
 

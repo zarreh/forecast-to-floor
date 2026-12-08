@@ -1,6 +1,6 @@
  Usage: f2f forecast final [OPTIONS] {setup}
 
- Refit the selected setup on all history and forecast the Kaggle test period.
+ Refit the selected setup on all history, forecast the Kaggle test period, explain it.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────╮
 │ *    setup      <str>  round:setup of a single model or an ensemble [required]           │

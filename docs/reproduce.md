@@ -56,7 +56,7 @@ uv run f2f forecast ensemble r5_gbm_tft_both --method family_mean --round r5_ens
     --member r5_young:xgb_young_feats_s42 --member r5_young:xgb_young_feats_s1 \
     --member r5_tft:tft_ahead --member r1_families:tft
 uv run f2f forecast leaderboard --split confirm                          # inspect
-uv run f2f forecast final r5_ensembles:r5_gbm_tft_both --run-name final_v2  # refit + test-period forecast
+uv run f2f forecast final r5_ensembles:r5_gbm_tft_both --run-name final_v2  # refit, forecast, explain (TreeSHAP)
 uv run f2f forecast submit                                               # optional: Kaggle late submission
 ```
 

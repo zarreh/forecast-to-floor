@@ -66,6 +66,9 @@ erDiagram
     forecast_backtest_run ||--o{ forecast_backtest_metric : "scores"
     forecast_backtest_run ||--o{ forecast_feature_importance : "explains"
     forecast_final_run ||--o{ forecast_final_forecast : "produces"
+    forecast_final_run ||--o| forecast_final_explain_run : "explained by"
+    forecast_final_explain_run ||--o{ forecast_final_explanation : "per day"
+    forecast_final_explain_run ||--o{ forecast_final_contribution : "per feature"
     forecast_backtest_run {
         text run_id PK "MLflow run"
         text round
@@ -107,6 +110,30 @@ erDiagram
         float yhat
         float p10
         float p90
+    }
+    forecast_final_explain_run {
+        text run_name PK
+        jsonb tree_members
+        float tree_share
+        text blend_label "TFT"
+    }
+    forecast_final_explanation {
+        text run_name PK
+        text warehouse PK
+        date date PK
+        float level
+        float baseline
+        float blend
+        float yhat
+    }
+    forecast_final_contribution {
+        text run_name PK
+        text warehouse PK
+        date date PK
+        text feature PK
+        text family
+        text value
+        float contribution "orders"
     }
 ```
 
@@ -173,7 +200,9 @@ The load is idempotent: one transaction replaces `raw` and `core` content.
 | `forecast.backtest_prediction` | run × origin × warehouse × date | 123,942 | same |
 | `forecast.backtest_metric` | run × breakdown × key | 2,339 | same |
 | `forecast.feature_importance` | run × feature | 1,641 | tree-model runs |
-| `forecast.final_run`, `final_forecast` | run / warehouse × date | 1 / 397 | `f2f forecast final` |
+| `forecast.final_run`, `final_forecast` | run / warehouse × date | 2 / 794 | `f2f forecast final` |
+| `forecast.final_explain_run`, `final_explanation` | run / warehouse × date | 1 / 397 | `f2f forecast final`, `explain` |
+| `forecast.final_contribution` | run × warehouse × date × feature | 17,865 | same |
 | `optim.warehouse_params`, `param_set` | warehouse / set | 7 / 1 | `f2f optim params` |
 | `optim.plan` | study × kind | 8 | `f2f optim study` |
 | `optim.plan_roster` | plan × warehouse × pattern × shift | 1,078 | same |
