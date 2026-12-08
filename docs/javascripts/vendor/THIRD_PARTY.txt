@@ -1,0 +1,8 @@
+Vendored, pinned third-party assets (no CDN at runtime)
+
+mermaid 11.17.2   MIT   https://github.com/mermaid-js/mermaid   (mermaid.min.js, LICENSE-mermaid.txt)
+KaTeX 0.16.47     MIT   https://github.com/KaTeX/KaTeX         (katex/, katex/LICENSE; only woff2 fonts)
+Inter (variable)  OFL   https://github.com/rsms/inter          (assets/fonts/, LICENSE-Inter.txt)
+
+Refresh with `npm pack mermaid@<v> katex@<v> @fontsource-variable/inter` and copy
+dist/mermaid.min.js, katex.min.{js,css}, contrib/auto-render.min.js and the woff2 files.

@@ -1,36 +1,124 @@
 site_name: Forecast-to-Floor
 site_url: https://docs-f2f.zarreh.ai/
-site_description: From a daily orders forecast to a warehouse staffing plan, with an AI analyst on top.
+site_description: >-
+  From a daily orders forecast to a warehouse staffing plan, with an AI analyst on top.
+  Rolling-origin backtests, a two-stage stochastic staffing MILP, a LangGraph agent and a React
+  dashboard, all on one Postgres database.
+site_author: Ali Zarreh
 repo_url: https://github.com/zarreh/forecast-to-floor
 repo_name: zarreh/forecast-to-floor
+copyright: "Code: MIT. Competition data: Rohlik Group, via Kaggle. Labour costs in this project are synthetic."
 
 theme:
   name: material
-  features:
-    - navigation.sections
-    - navigation.top
-    - content.code.copy
+  language: en
+  custom_dir: overrides
+  # Fonts are self-hosted (docs/assets/fonts) so the site never calls a CDN.
+  font: false
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  icon:
+    repo: fontawesome/brands/github
   palette:
-    - scheme: default
-      primary: teal
-      toggle: { icon: material/weather-night, name: Dark mode }
-    - scheme: slate
-      primary: teal
-      toggle: { icon: material/weather-sunny, name: Light mode }
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.indexes
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.tracking
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - toc.integrate
+    - search.highlight
+    - search.suggest
+    - content.tabs.link
+    - content.code.copy
+    - content.code.annotate
+    - content.tooltips
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/zarreh/forecast-to-floor
+      name: Source code on GitHub
+    - icon: fontawesome/solid/globe
+      link: https://zarreh.ai
+      name: zarreh.ai
+
+extra_css:
+  - assets/fonts/fonts.css
+  - javascripts/vendor/katex/katex.min.css
+  - stylesheets/extra.css
+
+# Everything below is vendored under docs/javascripts/vendor: no request leaves the site.
+# Material uses window.mermaid when it is already defined, instead of fetching it from unpkg.
+extra_javascript:
+  - javascripts/vendor/mermaid.min.js
+  - javascripts/mermaid-config.js
+  - javascripts/vendor/katex/katex.min.js
+  - javascripts/vendor/katex/auto-render.min.js
+  - javascripts/katex.js
+  - javascripts/figures.js
 
 markdown_extensions:
+  - abbr
   - admonition
   - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
   - tables
-  - toc: { permalink: true }
+  - toc:
+      permalink: true
+      toc_depth: 3
   - pymdownx.arithmatex:
       generic: true
+  - pymdownx.betterem
+  - pymdownx.caret
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.smartsymbols
+  - pymdownx.snippets:
+      base_path: ["."]
+      auto_append:
+        - docs/.snippets/abbreviations.md
   - pymdownx.superfences:
       custom_fences:
-        - { name: mermaid, class: mermaid, format: !!python/name:pymdownx.superfences.fence_code_format }
-
-extra_javascript:
-  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.tilde
 
 plugins:
   - search
@@ -38,19 +126,60 @@ plugins:
       handlers:
         python:
           paths: [src]
+          options:
+            docstring_style: google
+            show_root_heading: false
+            show_root_toc_entry: false
+            show_root_full_path: false
+            show_source: false
+            show_signature_annotations: true
+            separate_signature: true
+            signature_crossrefs: true
+            members_order: source
+            heading_level: 3
+            merge_init_into_class: true
 
 nav:
   - Home: index.md
-  - Getting started: getting-started.md
-  - Data:
-      - The dataset: data/dataset.md
+  - Problem & data:
+      - data/index.md
       - Exploratory analysis: data/eda.md
       - Leakage rules: data/leakage.md
       - Database: data/database.md
-  - Forecast:
-      - Evaluation design: forecast/evaluation.md
+  - Forecasting:
+      - forecast/index.md
+      - Methodology: forecast/methodology.md
       - Features: forecast/features.md
-      - Uncertainty: forecast/uncertainty.md
+      - Models: forecast/models.md
       - Experiments & results: forecast/experiments.md
-  - Staffing: optim/staffing.md
-  - AI analyst: agent/index.md
+      - Explainability: forecast/explainability.md
+      - Uncertainty: forecast/uncertainty.md
+      - Final forecast: forecast/final-forecast.md
+  - Optimization:
+      - optim/index.md
+      - Formulation: optim/formulation.md
+      - Results: optim/results.md
+      - What-if analysis: optim/what-if.md
+  - AI analyst:
+      - agent/index.md
+      - Tools & guardrails: agent/tools.md
+      - Evaluation & examples: agent/examples.md
+  - Dashboard: dashboard/index.md
+  - Engineering:
+      - engineering/index.md
+      - Configuration: engineering/configuration.md
+      - Command line: engineering/cli.md
+      - Data platform: engineering/data-platform.md
+      - Deployment: engineering/deployment.md
+      - Testing: engineering/testing.md
+  - Reproduce: reproduce.md
+  - Decisions & limits:
+      - decisions.md
+      - limitations.md
+  - API reference:
+      - reference/index.md
+      - Forecasting: reference/forecast.md
+      - Optimization: reference/optim.md
+      - Agent: reference/agent.md
+      - Data access & settings: reference/platform.md
+      - Glossary: reference/glossary.md
