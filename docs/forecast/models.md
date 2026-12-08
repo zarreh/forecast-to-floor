@@ -35,6 +35,7 @@ target are described in [Features](features.md). After tuning:
 | Leaves / depth | 21 leaves | depth 5 |
 | Sub-origin stride | 5 days | 10 days |
 | Recency half-life | 730 days | none |
+| Round 5 additions (final model) | `trend` group; seeds 42 and 1 | `young` group (age + trend); seeds 42 and 1 |
 
 **Strengths.** Best accuracy per second, easy to explain
 ([Explainability](explainability.md)), robust on regular days.
@@ -72,21 +73,27 @@ which is exactly what an ensemble wants.
 | Training | 800 steps, learning rate 1e-3, batch size 7, 256 windows per batch |
 | Scaling | robust, per series |
 | Future-known inputs | holiday / closure flags, Christmas and Easter windows, day-of-week and annual Fourier terms |
+| Round 5 variant (`holiday_ahead`) | adds the next-day-off descriptors as future inputs: days to it, shops closed, length of the break, holiday group |
 | History-only input | `user_activity_2` |
 | Fits | one per origin (the model forecasts exactly h days ahead) |
 
 **Cost.** About 4 minutes per origin on a laptop GPU: 28 minutes for the seven tuning origins,
-12 minutes for the three confirm origins. A variant with a one-year look-back was time-boxed and
-stopped: it did not finish within budget on a shared 8 GB GPU.
-**Weaknesses.** Slow, noisier than trees on regular days (6.35% tuning), and hard to tune within
-the budget.
+12 minutes for the three confirm origins. The Round 5 variant with next-day-off inputs takes
+about 47 and 20 minutes. With the GPU to itself, a one-year look-back finished in Round 5, but it
+took several times longer and was worse (6.00% against 5.83% tuning).
+
+**Weaknesses.** Slow, noisier than trees on regular days (6.35% tuning for Round 1, 5.83% with the
+next-day-off inputs), and hard to tune within the budget. The final ensemble averages both TFT
+variants.
 
 ## Ensembles
 
 Ensembles combine stored backtest predictions, not models: members are referenced as
 `round:setup` and read from `forecast.backtest_prediction`, which makes them free to evaluate.
-Weights come from `mean` (equal), `inverse_wmape` or `optimized` (minimise WMAPE under a simplex
-constraint, using SciPy). On the tuning split the weights of each origin are fitted on the
+Weights come from `mean` (equal), `family_mean` (each model family gets an equal share, split
+equally across its runs, so two seeds of one model do not count double), `inverse_wmape` or
+`optimized` (minimise WMAPE under a simplex constraint, using SciPy). On the tuning split the weights of each origin are fitted on the
 *other* tuning origins (leave-one-origin-out); confirm and the final forecast use weights fitted
-on all tuning origins. The selected ensemble is equal-weight: optimised weights overfit with only
-seven origins ([Experiments](experiments.md#round-4-ensembles)).
+on all tuning origins. The final ensemble uses `family_mean`: a third each for LightGBM (two
+seeds), XGBoost (two seeds) and the TFT (two variants). Optimised weights overfit with only seven
+origins ([Experiments](experiments.md#round-5-targeted-fixes)).

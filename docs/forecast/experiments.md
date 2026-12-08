@@ -207,7 +207,7 @@ is 0.04 pp. The pre-Christmas run-up also grows every year (+15–17% in 2020 an
 ### Young warehouses (adopted)
 
 Munich_1 and Frankfurt_1 opened during the data. Four fixes were tested on both GBMs, two seeds
-each: the warehouse's age at the origin, a 91-day trend (28-day level against 91-day level), a
+each: the warehouse's age at the origin, a 91-day trend (the 91-day level against the same level a quarter earlier), a
 shorter recency half-life for young warehouses, and a separate model for them.
 
 <figure class="fig" markdown>

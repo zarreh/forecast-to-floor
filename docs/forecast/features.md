@@ -1,6 +1,6 @@
 ---
 title: "Features"
-description: "Direct multi-horizon rows, the level-normalised target and the seven feature groups."
+description: "Direct multi-horizon rows, the level-normalised target, the seven default feature groups and the Round 5 opt-in groups."
 ---
 
 # Features
@@ -57,6 +57,21 @@ Each group can be switched off independently (`FeatureConfig.groups`) for ablati
 | `user_activity` | 7- vs 28-day momentum of both activity signals, activity per order relative to its 91-day mean | lagged, up to the origin |
 | `static` | warehouse, country | |
 
+Round 5 added **opt-in** groups. They are off by default, so earlier rounds reproduce exactly;
+an experiment switches them on by listing them in `groups`.
+
+| Group | Features | Built from | Used in the final model |
+| --- | --- | --- | --- |
+| `trend` | `trend91`: 91-day level at the origin divided by the 91-day level a quarter earlier | orders up to the origin | LightGBM and XGBoost |
+| `young_age` | `wh_age_days`: days since the warehouse's first observed day, at the origin | first observed day | XGBoost |
+| `young` | both of the above | | (shorthand) |
+| `holiday_ahead` | next day off within 7 days: holiday group (`next_off_group`), shops closed, days to the next closed day, length of the break | target date, known-ahead columns only | TFT (as future inputs) |
+| `holiday_event` | `event_ly_ratio`: last year's order ratio on the same day relative to the same holiday; missing unless that date is on or before the origin | orders up to the origin | no |
+
+`FeatureConfig.recency_halflife_young_days` (with `young_age_days`, default 900) gives warehouses
+younger than that a shorter recency half-life. It was tested and not adopted
+([Round 5](experiments.md#round-5-targeted-fixes)).
+
 ## Cleaning and weighting
 
 - Training targets on days flagged as disrupted (`shutdown`, `mini_shutdown`, `blackout`,
@@ -73,4 +88,6 @@ ARIMA, Prophet and the TFT cannot use the lag-style GBM features; they share a c
 **known-ahead regressors**: holiday, shops-closed and school-holiday flags, the days next to a day
 off, a Christmas-rush window (the three days before Christmas Eve), Christmas Eve, New Year's Day and an Easter window (Maundy Thursday to Easter Monday),
 plus day-of-week and annual Fourier terms. The TFT additionally sees `user_activity_2` as a
-history-only input.
+history-only input. With `holiday_ahead: true` (the Round 5 TFT) it also gets the next-day-off
+descriptors: days to the next day off (scaled), shops closed on it, the length of the break and
+a one-hot holiday group.
