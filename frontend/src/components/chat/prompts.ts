@@ -48,7 +48,7 @@ export const PROMPTS: readonly Prompt[] = [
   { id: "d_busiest", category: "data", beyond: true, output: "table", text: "What were the 10 busiest days on record, by warehouse and date?", how: "SQL ranking every observed day" },
   { id: "d_weekday", category: "data", beyond: true, output: "table", text: "Using SQL, what are the average daily orders by day of week in Budapest_1?", how: "SQL grouping orders by weekday" },
   { id: "d_blackout", category: "data", beyond: true, output: "table", text: "How many orders did each warehouse get on blackout or mini-shutdown days?", how: "SQL on the calendar's disruption flags" },
-  { id: "d_trend", category: "data", beyond: false, output: "chart", text: "How have daily orders in Prague_1 trended over the last 90 days?", how: "Reads order history with holidays marked" },
+  { id: "d_trend", category: "data", beyond: false, output: "chart", text: "Show daily orders in Prague_1 over the last 90 days. How have they trended?", how: "Reads order history with holidays marked" },
 ];
 
 export const promptById = (id: string): Prompt | undefined => PROMPTS.find((p) => p.id === id);
