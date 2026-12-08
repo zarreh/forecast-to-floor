@@ -654,6 +654,46 @@ def ensembles(th: Theme, d: Data) -> None:
     )  # fmt: skip
 
 
+# --------------------------------------------------------------------------- R5. seed noise
+SEED_ROWS = [
+    ("LightGBM tuned (reference)", "r5_preholiday:lgbm_ref", "r5_seeds:lgbm_ref_s", "lightgbm"),
+    ("+ last-year holiday effect", "r5_preholiday:lgbm_event", "r5_seeds:lgbm_event_s", "lightgbm"),
+    ("+ next-holiday descriptors", "r5_preholiday:lgbm_ahead", "r5_seeds:lgbm_ahead_s", "lightgbm"),
+    ("XGBoost tuned (reference)", "r5_preholiday:xgb_ref", "r5_seeds:xgb_ref_s", "xgboost"),
+    ("+ next-holiday descriptors", "r5_preholiday:xgb_ahead", "r5_seeds:xgb_ahead_s", "xgboost"),
+]
+
+
+@figure("seed-noise")
+def seed_noise(th: Theme, d: Data) -> None:
+    fig, ax = make_fig(3.6)
+    style_ax(ax, th, grid="x")
+    y = np.arange(len(SEED_ROWS))[::-1].astype(float)
+    fam = {"lightgbm": th.blue, "xgboost": th.teal}
+    for yy, (_, first, stem, family) in zip(y, SEED_ROWS, strict=True):
+        vals = [d.run(first, "tuning")["wmape_mean"]]
+        vals += [d.run(f"{stem}{k}", "tuning")["wmape_mean"] for k in (1, 2, 3)]
+        vals = np.array(vals) * 100
+        ax.hlines(yy, vals.min(), vals.max(), color=th.line, linewidth=6, zorder=1)
+        ax.scatter(vals[1:], [yy] * 3, s=26, color=fam[family], alpha=0.55, zorder=3, linewidth=0)
+        ax.scatter([vals[0]], [yy], s=40, facecolor="none", edgecolor=fam[family], zorder=4,
+                   linewidth=1.3)  # fmt: skip
+        ax.plot([vals.mean()] * 2, [yy - 0.28, yy + 0.28], color=th.ink, linewidth=1.6, zorder=5)
+        ax.text(vals.max() + 0.03, yy, f"mean {vals.mean():.2f}%   range {np.ptp(vals):.2f} pp",
+                va="center", fontsize=7.4, color=th.muted)  # fmt: skip
+    ax.set_yticks(y, [r[0] for r in SEED_ROWS])
+    ax.set_xlim(5.2, 5.95)
+    ax.set_xlabel("Tuning WMAPE (%) with four random seeds; open circle = seed 42, bar = mean")
+    ax.legend(handles=[Patch(color=th.blue, label="LightGBM"), Patch(color=th.teal, label="XGBoost")],
+              loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, borderaxespad=0.2)  # fmt: skip
+    finish(
+        fig, th, "seed-noise", "Round 5: how much does the random seed move the score?",
+        "Up to 0.3 pp with identical settings, as large as most feature effects; averaged over "
+        "seeds the pre-holiday features gain only about 0.04 pp",
+        "Source: forecast.backtest_run (rounds r5_preholiday, r5_seeds)",
+    )  # fmt: skip
+
+
 # --------------------------------------------------------------------------- 9. final errors
 @figure("final-errors")
 def final_errors(th: Theme, d: Data) -> None:
