@@ -58,6 +58,7 @@ describe("labels and cells", () => {
     expect(cell("wmape_mean", 0.0538)).toBe("5.38%");
     expect(cell("bias_mean", -0.0086)).toBe("−0.86%");
     expect(cell("total_cost", 123456)).toBe("€123,456");
+    expect(cell("hourly_wage", 16.51)).toBe("€16.51");
     expect(cell("importance", 0.1209)).toBe("12.1%");
     expect(cell("orders", 9049)).toBe("9,049");
     expect(cell("holiday", true)).toBe("yes");

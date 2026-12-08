@@ -3,6 +3,8 @@
 import type { PlanEvaluation, Plan, WhatIfResult } from "@/lib/api";
 import { humanize, splitSetup } from "@/lib/format";
 
+import { type ChartSpec, chartSpec } from "./queryChart";
+
 export type Row = Record<string, string | number | boolean | null>;
 
 export interface VisualSeries {
@@ -12,6 +14,8 @@ export interface VisualSeries {
 
 export type Visual =
   | { type: "table"; title: string; rows: Row[]; columns: string[]; total: number; note?: string }
+  /** A table result with a chart spec: the chart, then its rows (and the SQL behind an ad-hoc query). */
+  | { type: "query"; title: string; chart: ChartSpec; rows: Row[]; columns: string[]; total: number; note?: string; sql?: string }
   | {
       type: "line";
       title: string;
@@ -156,7 +160,10 @@ export function toVisual(toolName: string, result: unknown, args?: unknown): Vis
     case "table": {
       if (!rows.length) return { type: "table", title, rows: [], columns: [], total: 0, note: str(p.note) };
       const total = typeof p.n_rows === "number" ? p.n_rows : rows.length;
-      return { type: "table", title, rows, columns: columnsOf(rows), total, note: str(p.note) };
+      const chart = chartSpec(p.chart, rows);
+      const named = str(p.title) ?? title;
+      if (chart) return { type: "query", title: named, chart, rows, columns: columnsOf(rows), total, note: str(p.note), sql: str(p.sql) };
+      return { type: "table", title: named, rows, columns: columnsOf(rows), total, note: str(p.note) };
     }
     case "timeseries": {
       const x = str(p.x) ?? "date";

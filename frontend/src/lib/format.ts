@@ -137,7 +137,7 @@ export function cell(key: string, value: unknown): string {
   if (typeof value !== "number") return String(value);
   const k = key.toLowerCase();
   if (/(wmape|mape|bias|service_level|share|_pct|^pct)/.test(k)) return k.includes("bias") ? signedPct(value, 2) : pct(value);
-  if (/cost|eur|wage/.test(k)) return eur(value);
+  if (/cost|eur|wage/.test(k)) return eur(value, { cents: Math.abs(value) < 100 && !Number.isInteger(value) });
   if (k === "importance") return pct(value, 1);
   if (k === "horizon" || k === "n" || /^n_/.test(k) || k === "workers" || k === "headcount") return int(value);
   if (Number.isInteger(value)) return int(value);

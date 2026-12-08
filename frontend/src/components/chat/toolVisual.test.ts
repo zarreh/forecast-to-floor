@@ -20,6 +20,16 @@ describe("toVisual", () => {
     expect(v).toMatchObject({ type: "table", title: "Backtest leaderboard", columns: ["setup", "wmape_mean"], total: 30 });
   });
 
+  it("maps a table with a drawable chart spec to a query visual with its own title and SQL", () => {
+    const rows = [{ dow: 0, avg_orders: 5235 }, { dow: 1, avg_orders: 5469 }];
+    const chart = { type: "bar", x: "dow", y: ["avg_orders"] };
+    const v = toVisual("run_sql", j({ kind: "table", title: "Weekday orders", chart, sql: "SELECT 1", rows }));
+    expect(v).toMatchObject({ type: "query", title: "Weekday orders", chart, sql: "SELECT 1", total: 2 });
+    // A spec naming a column the rows don't have falls back to the plain table.
+    const bad = toVisual("run_sql", j({ kind: "table", chart: { type: "bar", x: "weekday", y: ["avg_orders"] }, rows }));
+    expect(bad).toMatchObject({ type: "table", title: "Query result" });
+  });
+
   it("maps a timeseries to a line with holidays", () => {
     const v = toVisual(
       "get_actual_orders",

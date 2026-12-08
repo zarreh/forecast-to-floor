@@ -1,7 +1,9 @@
-import { AlertTriangleIcon, ChevronDownIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { AlertTriangleIcon, CheckIcon, ChevronDownIcon, CodeIcon, CopyIcon, Maximize2Icon, TableIcon, XIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { BarsChart } from "@/components/charts/BarsChart";
+import { QueryChart } from "@/components/charts/QueryChart";
 import { TimeChart } from "@/components/charts/TimeChart";
 import { CostBars } from "@/components/staffing/CostBars";
 import { WhatIfResultView } from "@/components/staffing/WhatIfResultView";
@@ -11,6 +13,7 @@ import { familyColor, familyLabel, familyOf, seriesColor } from "@/lib/palette";
 import { useHolidays } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
+import { categoryText, formatterFor, tableMode } from "./queryChart";
 import type { Row, Visual } from "./toolVisual";
 
 const PAGE = 10;
@@ -22,7 +25,17 @@ function display(c: string, v: Row[string] | undefined): string {
   return cell(c, v);
 }
 
-export function MiniTable({ rows, columns: all, total }: { rows: readonly Row[]; columns: readonly string[]; total?: number }) {
+export function MiniTable({
+  rows,
+  columns: all,
+  total,
+  format = display,
+}: {
+  rows: readonly Row[];
+  columns: readonly string[];
+  total?: number;
+  format?: (column: string, value: Row[string] | undefined) => string;
+}) {
   const [shown, setShown] = useState(PAGE);
   const visible = rows.slice(0, shown);
   // Columns with one value across rows (e.g. split = tuning) move to a footnote to save width.
@@ -50,7 +63,7 @@ export function MiniTable({ rows, columns: all, total }: { rows: readonly Row[];
                     key={c}
                     className={cn("px-2.5 py-1.5 whitespace-nowrap", typeof r[c] === "number" ? "text-right tabular-nums" : "text-left")}
                   >
-                    <span title={c === "setup" ? String(r[c]) : undefined}>{display(c, r[c])}</span>
+                    <span title={c === "setup" ? String(r[c]) : undefined}>{format(c, r[c])}</span>
                   </td>
                 ))}
               </tr>
@@ -60,7 +73,7 @@ export function MiniTable({ rows, columns: all, total }: { rows: readonly Row[];
       </div>
       {constant.length > 0 && (
         <p className="text-muted-foreground border-t px-2.5 py-1.5 text-[11px]">
-          {constant.map((c) => `${humanize(c)}: ${display(c, rows[0]?.[c] ?? null)}`).join(" · ")}
+          {constant.map((c) => `${humanize(c)}: ${format(c, rows[0]?.[c] ?? null)}`).join(" · ")}
         </p>
       )}
       {(rows.length > shown || (total ?? rows.length) > rows.length) && (
@@ -145,7 +158,143 @@ function Body({ visual }: { visual: Visual }) {
           <WhatIfResultView result={visual.result} compact />
         </div>
       );
+    case "query":
+      return <QueryBody visual={visual} />;
   }
+}
+
+type QueryVisual = Extract<Visual, { type: "query" }>;
+
+/** Cells of a charted result in the chart's units: shares as %, money in EUR, weekdays and months by name. */
+function queryCell(rows: readonly Row[]) {
+  return (c: string, v: Row[string] | undefined) =>
+    typeof v === "number" && !/^(dow|isodow|day_of_week|weekday|month|year)$/.test(c) ? formatterFor(c, rows).full(v) : categoryText(c, v, true) || display(c, v);
+}
+
+function QueryTable({ visual }: { visual: QueryVisual }) {
+  return <MiniTable rows={visual.rows} columns={visual.columns} total={visual.total} format={queryCell(visual.rows)} />;
+}
+
+/** The SQL behind an ad-hoc result, folded, with a copy button. */
+function Sql({ sql }: { sql: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(sql).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  return (
+    <details className="group/sql border-t px-3 py-1.5 text-[11.5px]">
+      <summary className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+        <CodeIcon className="size-3.5" />
+        SQL
+        <ChevronDownIcon className="size-3.5 transition-transform group-open/sql:rotate-180" />
+      </summary>
+      <div className="relative mt-1.5">
+        <pre className="bg-subtle overflow-x-auto rounded-md border p-2.5 pe-9 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">{sql}</pre>
+        <button
+          type="button"
+          onClick={copy}
+          aria-label={copied ? "Copied" : "Copy the query"}
+          title={copied ? "Copied" : "Copy the query"}
+          className="text-muted-foreground hover:text-foreground bg-card absolute end-1.5 top-1.5 grid size-7 cursor-pointer place-items-center rounded-md border"
+        >
+          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+        </button>
+      </div>
+    </details>
+  );
+}
+
+/** A charted result: the chart, then its rows when short (behind a toggle when long), then its SQL. */
+function QueryBody({ visual }: { visual: QueryVisual }) {
+  const [open, setOpen] = useState(false);
+  const mode = tableMode(visual.chart, visual.rows);
+  return (
+    <>
+      <div className="px-2.5 pt-2.5 pb-2">
+        <QueryChart chart={visual.chart} rows={visual.rows} />
+      </div>
+      {mode === "shown" && (
+        <div className="border-t">
+          <QueryTable visual={visual} />
+        </div>
+      )}
+      {mode === "toggle" && (
+        <>
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            className="text-muted-foreground hover:bg-subtle hover:text-foreground flex w-full cursor-pointer items-center justify-center gap-1.5 border-t py-1.5 text-[11.5px] font-medium transition-colors"
+          >
+            <TableIcon className="size-3.5" />
+            {open ? "Hide the rows" : `Show the ${int(visual.rows.length)} rows`}
+            <ChevronDownIcon className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+          </button>
+          {open && (
+            <div className="border-t">
+              <QueryTable visual={visual} />
+            </div>
+          )}
+        </>
+      )}
+      {visual.sql && <Sql sql={visual.sql} />}
+    </>
+  );
+}
+
+/** A charted result filling the screen, its chart and its rows on tabs. */
+function FullScreen({ visual, onClose }: { visual: QueryVisual; onClose: () => void }) {
+  const [tab, setTab] = useState<"chart" | "table">(visual.chart.type === "tiles" ? "table" : "chart");
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    close.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const tabClass = (active: boolean) =>
+    cn("h-8 cursor-pointer rounded-md px-3 text-[12.5px] font-medium", active ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground");
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-0 md:p-6" role="dialog" aria-modal aria-label={visual.title}>
+      <button type="button" aria-label="Close" tabIndex={-1} className="absolute inset-0 cursor-default bg-black/45" onClick={onClose} />
+      <div className="bg-card shadow-pop animate-fade-in-up relative flex h-full w-full max-w-[1300px] flex-col overflow-hidden md:h-auto md:max-h-[90dvh] md:rounded-xl md:border">
+        <header className="flex items-center gap-3 border-b px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{visual.title}</h2>
+          <div role="tablist" aria-label="View" className="bg-subtle flex gap-0.5 rounded-lg p-0.5">
+            {visual.chart.type !== "tiles" && (
+              <button type="button" role="tab" aria-selected={tab === "chart"} className={tabClass(tab === "chart")} onClick={() => setTab("chart")}>
+                Chart
+              </button>
+            )}
+            <button type="button" role="tab" aria-selected={tab === "table"} className={tabClass(tab === "table")} onClick={() => setTab("table")}>
+              Table ({int(visual.rows.length)})
+            </button>
+          </div>
+          <button ref={close} type="button" aria-label="Close" onClick={onClose} className="text-muted-foreground hover:bg-accent hover:text-foreground grid size-9 cursor-pointer place-items-center rounded-md">
+            <XIcon className="size-4" />
+          </button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-auto p-4">
+          {tab === "chart" ? (
+            <QueryChart chart={visual.chart} rows={visual.rows} wide />
+          ) : (
+            <div className="rounded-lg border">
+              <QueryTable visual={visual} />
+            </div>
+          )}
+          {visual.sql && (
+            <div className="mt-3 rounded-lg border">
+              <Sql sql={visual.sql} />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
 }
 
 function LineBody({ visual }: { visual: Extract<Visual, { type: "line" }> }) {
@@ -196,14 +345,33 @@ export function ToolVisual({ visual }: { visual: Visual }) {
       </div>
     );
   }
-  const subtitle = "subtitle" in visual ? visual.subtitle : visual.type === "table" ? visual.note : undefined;
+  return <VisualCard visual={visual} />;
+}
+
+function VisualCard({ visual }: { visual: Exclude<Visual, { type: "error" }> }) {
+  const [full, setFull] = useState(false);
+  const subtitle = "subtitle" in visual ? visual.subtitle : visual.type === "table" || visual.type === "query" ? visual.note : undefined;
   return (
     <figure className="bg-card animate-fade-in-up overflow-hidden rounded-lg border">
-      <figcaption className="bg-subtle flex items-baseline justify-between gap-2 border-b px-3 py-1.5">
-        <span className="truncate text-[12px] font-semibold">{visual.title}</span>
-        {subtitle && <span className="text-muted-foreground truncate text-[11px]">{subtitle}</span>}
+      <figcaption className="bg-subtle flex items-center justify-between gap-2 border-b px-3 py-1.5">
+        <span className="min-w-0 truncate text-[12px] font-semibold">{visual.title}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {subtitle && <span className="text-muted-foreground truncate text-[11px]">{subtitle}</span>}
+          {visual.type === "query" && (
+            <button
+              type="button"
+              onClick={() => setFull(true)}
+              aria-label={`Expand: ${visual.title}`}
+              title="Full screen"
+              className="text-muted-foreground hover:bg-accent hover:text-foreground -me-1.5 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md"
+            >
+              <Maximize2Icon className="size-3.5" />
+            </button>
+          )}
+        </span>
       </figcaption>
       <Body visual={visual} />
+      {full && visual.type === "query" && <FullScreen visual={visual} onClose={() => setFull(false)} />}
     </figure>
   );
 }

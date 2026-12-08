@@ -24,14 +24,14 @@ const GROUPS: { Icon: LucideIcon; title: string; body: string; tools: string[] }
   {
     Icon: TerminalSquareIcon,
     title: "Read-only SQL",
-    body: "Anything else: one guarded SELECT over the core, forecast and optim schemas, 200 rows at most.",
+    body: "Anything else: one guarded SELECT over the core, forecast and optim schemas, drawn as the chart that fits (bars, lines, heatmap, small multiples, scatter).",
     tools: ["describe_tables", "run_sql"],
   },
 ];
 
 const HOW = [
   "A LangGraph agent, streamed to this page over AG-UI.",
-  "Every number comes from a tool call and is drawn as a chart or table.",
+  "Every number comes from a tool call and is drawn as a chart, with its rows and SQL a click away.",
   "It sees the page and selection you're on, so “this” works.",
   "Off-topic questions get a polite refusal.",
 ];
