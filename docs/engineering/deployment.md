@@ -50,8 +50,15 @@ CI builds the image on every push to catch breakage early (`docker` job).
 
 Configuration is passed as environment variables: `F2F_DATABASE_URL`, `F2F_LLM_PROVIDER`,
 `F2F_LLM_MODEL`, `OPENAI_API_KEY`, `F2F_TRUST_PROXY_HEADERS=true` (rate limits use
-`X-Forwarded-For` behind nginx) and `F2F_AGENT_DAILY_BUDGET`. Secrets live in the git-ignored
+`X-Forwarded-For` behind nginx), `F2F_AGENT_DAILY_BUDGET`, `F2F_THREAD_RETENTION_DAYS` (default 1),
+`F2F_COOKIE_SECURE=true` and the optional
+[LangSmith variables](configuration.md#langsmith). Secrets live in the git-ignored
 `deploy/prod.env`.
+
+**Visitors' conversations.** Each browser gets a random, HttpOnly session cookie, and its threads
+are stored under a hash of it, so one visitor cannot read another's conversation even with its
+thread id. Conversations idle for longer than the retention period are deleted hourly (also
+`uv run f2f agent prune-threads`), and the chat tells visitors so.
 
 ## First deployment
 

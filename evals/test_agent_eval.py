@@ -11,6 +11,7 @@ import yaml
 from sqlalchemy import text
 
 from forecast_to_floor.agent.graph import OUT_OF_SCOPE_REPLY, PAGE_CONTEXT_KEY, build_agent
+from forecast_to_floor.agent.tracing import run_config
 from forecast_to_floor.db.engine import get_engine
 
 CASES = yaml.safe_load((Path(__file__).parent / "questions.yaml").read_text())["cases"]
@@ -41,7 +42,10 @@ def agent() -> Any:
 
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_case(agent: Any, case: dict[str, Any]) -> None:
-    config = {"configurable": {PAGE_CONTEXT_KEY: case["context"]}} if "context" in case else None
+    # Tagged so eval runs can be told apart from visitors' runs in LangSmith (when tracing is on).
+    config: dict[str, Any] = run_config(f"eval-{case['id']}", tags=["eval", f"case:{case['id']}"])
+    if "context" in case:
+        config["configurable"] = {PAGE_CONTEXT_KEY: case["context"]}
     out = agent.invoke({"messages": [{"role": "user", "content": case["question"]}]}, config=config)
     messages = out["messages"]
     answer = str(messages[-1].content)

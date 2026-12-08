@@ -19,6 +19,8 @@ forecast_app = typer.Typer(help="Forecast experiments.", no_args_is_help=True)
 app.add_typer(forecast_app, name="forecast")
 optim_app = typer.Typer(help="Staffing optimisation.", no_args_is_help=True)
 app.add_typer(optim_app, name="optim")
+agent_app = typer.Typer(help="The AI analyst's stored conversations.", no_args_is_help=True)
+app.add_typer(agent_app, name="agent")
 
 
 @app.callback()
@@ -337,6 +339,35 @@ def optim_study(
             f"expected cost {plan.costs['total']:>12,.0f}  ({plan.solve_seconds:.0f}s)"
         )
     typer.echo(vss_table(result.evaluations).round(4).to_string())
+
+
+@agent_app.command("prune-threads")
+def agent_prune_threads(
+    days: Annotated[
+        int | None,
+        typer.Option(help="Delete conversations idle for more than N days (default: retention)"),
+    ] = None,
+    dry_run: Annotated[bool, typer.Option(help="Only count them")] = False,
+) -> None:
+    """Delete stale conversations (the server also does this hourly)."""
+    import psycopg
+    from langgraph.checkpoint.postgres import PostgresSaver
+
+    from forecast_to_floor.agent.threads import stale_threads
+
+    s = get_settings()
+    keep = s.thread_retention_days if days is None else days
+    if keep <= 0:
+        raise typer.BadParameter("Retention is off (0 days); pass --days N")
+    url = s.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+    with psycopg.connect(url, autocommit=True, options="-c search_path=app") as conn:
+        stale = stale_threads(conn, keep)
+        if not dry_run:
+            saver = PostgresSaver(conn)  # type: ignore[arg-type]
+            for thread_id in stale:
+                saver.delete_thread(thread_id)
+    verb = "Would delete" if dry_run else "Deleted"
+    typer.echo(f"{verb} {len(stale)} conversation(s) idle for more than {keep} day(s).")
 
 
 if __name__ == "__main__":

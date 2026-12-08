@@ -11,6 +11,7 @@ from sqlalchemy import Engine
 
 from forecast_to_floor import repository as repo
 from forecast_to_floor.api.ratelimit import client_ip
+from forecast_to_floor.settings import get_settings
 
 router = APIRouter(prefix="/api")
 Split = Literal["tuning", "confirm"]
@@ -31,8 +32,15 @@ def records(df: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 @router.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> dict[str, Any]:
+    """Liveness, plus what the chat tells visitors about their conversations."""
+    from forecast_to_floor.agent.tracing import tracing_enabled
+
+    s = get_settings()
+    return {
+        "status": "ok",
+        "agent": {"retention_days": s.thread_retention_days, "tracing": tracing_enabled()},
+    }
 
 
 @router.get("/overview")

@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     agent_max_model_calls: int = 10
     agent_max_tool_calls: int = 12
     agent_max_question_chars: int = 1000
+    # Conversations: deleted after this many days without activity (0 keeps them forever); the
+    # session cookie that unlocks them lives as long. Secure cookies need HTTPS (production).
+    thread_retention_days: int = 1
+    cookie_secure: bool = False
 
     # Public demo protection
     trust_proxy_headers: bool = False

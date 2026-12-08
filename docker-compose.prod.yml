@@ -33,6 +33,14 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       F2F_TRUST_PROXY_HEADERS: "true"
       F2F_AGENT_DAILY_BUDGET: ${F2F_AGENT_DAILY_BUDGET:-800}
+      # Conversations are deleted after this many idle days; the session cookie is HTTPS-only.
+      F2F_THREAD_RETENTION_DAYS: ${F2F_THREAD_RETENTION_DAYS:-1}
+      F2F_COOKIE_SECURE: "true"
+      # LangSmith tracing: off until LANGSMITH_TRACING=true and LANGSMITH_API_KEY are set.
+      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-forecast-to-floor}
+      LANGSMITH_ENDPOINT: ${LANGSMITH_ENDPOINT:-https://api.smith.langchain.com}
     ports:
       - "127.0.0.1:${APP_PORT:-8095}:8000"
 

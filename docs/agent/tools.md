@@ -69,6 +69,8 @@ different scale gets its own axis.
 | Made-up numbers | The system prompt requires every figure to come from a tool in the conversation, and the UI shows the tool results next to the answer |
 | Tool failures | A failing tool becomes an error message the model can react to, not a crashed run |
 | Concurrent writes to a thread | One running answer per thread; a second request gets HTTP 409 |
+| Reading another visitor's conversation | Threads live under a hash of an HttpOnly, `SameSite=Lax` session cookie plus the browser's thread id; a thread id alone reads an empty thread. Malformed ids are rejected |
+| Keeping visitors' text | Conversations idle for a day are deleted (hourly prune, `F2F_THREAD_RETENTION_DAYS`); the chat says so, and says when runs are traced |
 
 ### What the SQL guard rejects
 

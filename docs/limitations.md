@@ -47,6 +47,9 @@ description: "What this project does not do, where it is weak, and what comes ne
       questions (yearly growth, weather effects, Sunday openings) were dropped because the model
       wrote wrong SQL for them.
     - **Rate limits are per process and in memory.**
+    - **Conversations belong to a browser, not a person.** There are no accounts: clearing
+      cookies, another browser or another device starts a new conversation, and with the default
+      retention a conversation is gone after a day without activity.
 
 ## Roadmap
 

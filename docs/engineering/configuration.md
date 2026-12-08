@@ -26,6 +26,8 @@ Put local overrides in a `.env` file, which is gitignored; production values go 
 | `F2F_AGENT_MAX_MODEL_CALLS` | `10` | Model calls per agent run |
 | `F2F_AGENT_MAX_TOOL_CALLS` | `12` | Tool calls per agent run |
 | `F2F_AGENT_MAX_QUESTION_CHARS` | `1000` | Longest accepted question |
+| `F2F_THREAD_RETENTION_DAYS` | `1` | Conversations idle this long are deleted (hourly; `0` keeps them). The session cookie lives as long |
+| `F2F_COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only (`true` in production) |
 | `F2F_TRUST_PROXY_HEADERS` | `false` | Use `X-Forwarded-For` for rate limits (behind nginx) |
 | `F2F_AGENT_RATE_PER_MINUTE` | `6` | Agent runs per IP per minute |
 | `F2F_AGENT_RATE_PER_DAY` | `60` | Agent runs per IP per day |
@@ -34,7 +36,26 @@ Put local overrides in a `.env` file, which is gitignored; production values go 
 | `F2F_WHATIF_RATE_PER_DAY` | `300` | What-if runs per IP per day |
 
 Other variables used outside the `F2F_` namespace: `OPENAI_API_KEY` (agent model, never stored in
-the repository) and `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` (Docker Compose).
+the repository), `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` (Docker Compose) and the
+LangSmith ones below.
+
+### LangSmith tracing { #langsmith }
+
+Tracing is off until both of these are set; LangChain reads them itself, so nothing else changes.
+
+| Variable | Value |
+| --- | --- |
+| `LANGSMITH_TRACING` | `true` to send runs to LangSmith |
+| `LANGSMITH_API_KEY` | A LangSmith API key |
+| `LANGSMITH_PROJECT` | Project name (`forecast-to-floor` in the production compose file; `default` otherwise) |
+| `LANGSMITH_ENDPOINT` | Optional, e.g. `https://eu.api.smith.langchain.com` for the EU region |
+
+Each run is named `floor_analyst` and tagged `floor-analyst` and `model:<provider>/<model>`
+(`make eval` adds `eval` and `case:<id>`). Its metadata holds `thread_id`, a hash of the browser's
+session and the page the question was asked from, so the LangSmith *Threads* view groups a
+conversation's turns. The raw session cookie is never sent. The server logs at startup whether
+tracing is on, and `/api/health` reports it, which switches on the chat's "logged for debugging"
+note.
 
 !!! example "Switching the agent to a local model"
     ```bash

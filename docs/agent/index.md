@@ -53,7 +53,9 @@ sequenceDiagram
 | Framework | LangChain 1.x `create_agent` on the LangGraph runtime, with middleware |
 | Model | Any `init_chat_model` provider: OpenAI by default (`F2F_LLM_PROVIDER`, `F2F_LLM_MODEL`, `gpt-4.1-mini`); local development uses Ollama (`qwen3:8b`) |
 | Tools | 12 typed, read-only tools ([list](tools.md)); results are compact JSON, with summary fields first so a truncated context keeps what matters |
-| Memory | Conversation threads in Postgres (`AsyncPostgresSaver`, `app` schema). No long-term memory |
+| Memory | Conversation threads in Postgres (`AsyncPostgresSaver`, `app` schema), stored under a hash of the browser's session cookie and deleted after a day without activity. No long-term memory |
+| Charts | Table results carry a chart spec picked from the rows' shape or requested by the model and checked against the rows ([Charts](tools.md#charts)) |
+| Observability | Optional [LangSmith tracing](../engineering/configuration.md#langsmith): runs named, tagged by model, with thread and page metadata |
 | Streaming | AG-UI events over SSE (`ag-ui-langgraph`), consumed by assistant-ui in the React app |
 | Prompt | A short system prompt (`agent/prompt.md`): what the project is, seven rules (every number from a tool, no arithmetic over rows, lead with the answer, stay in scope, report limits) and a compact data map, so ad-hoc questions become one aggregate `run_sql` query instead of a long daily series |
 | Page context | The dashboard sends what the user is looking at (page and selection, e.g. *Forecast; warehouse: Munich_1*) in the AG-UI `context` field. The API reduces it to one capped line (≤ 4 items, ≤ 200 characters each, ≤ 600 in total, no control characters) and a middleware appends it to the system prompt **for that run only**, so it never enters the stored thread |

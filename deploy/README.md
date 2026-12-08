@@ -26,6 +26,10 @@ scp artifacts/seed.sql.gz vps:~/forecast-to-floor/
     | `F2F_LLM_MODEL` | optional, defaults to `gpt-4.1-mini` |
     | `APP_PORT` | optional, defaults to `8095` |
     | `F2F_AGENT_DAILY_BUDGET` | optional global cap on agent runs per day (default 800) |
+    | `F2F_THREAD_RETENTION_DAYS` | optional; conversations idle this many days are deleted (default 1) |
+    | `LANGSMITH_TRACING` | optional; `true` to trace agent runs to LangSmith (needs the key) |
+    | `LANGSMITH_API_KEY` | optional; LangSmith API key |
+    | `LANGSMITH_PROJECT` | optional; defaults to `forecast-to-floor` |
 
 4. **Start and seed:**
 

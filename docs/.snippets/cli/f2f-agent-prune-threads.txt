@@ -1,0 +1,10 @@
+ Usage: f2f agent prune-threads [OPTIONS]
+
+ Delete stale conversations (the server also does this hourly).
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────╮
+│ --days                       <int>   Delete conversations idle for more than N days      │
+│                                      (default: retention)                                │
+│ --dry-run    --no-dry-run    <bool>  Only count them [default: no-dry-run]               │
+│ --help                       <bool>  Show this message and exit.                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

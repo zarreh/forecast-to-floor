@@ -52,7 +52,8 @@ def test_data_endpoints() -> None:
     from forecast_to_floor.api.server import create_app
 
     client = TestClient(create_app(with_agent=False))
-    assert client.get("/api/health").json() == {"status": "ok"}
+    health = client.get("/api/health").json()
+    assert health["status"] == "ok" and health["agent"]["retention_days"] >= 0
     assert len(client.get("/api/warehouses").json()) == 7
     board = client.get("/api/leaderboard", params={"best_per_model_type": True}).json()
     assert board and "wmape_mean" in board[0]

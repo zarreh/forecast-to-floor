@@ -17,6 +17,7 @@ dependencies = [
     "langchain-openai>=1.8.8",
     "langgraph>=1.2.25",
     "langgraph-checkpoint-postgres>=3.2.1",
+    "langsmith>=0.16.9",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
     "psycopg[binary,pool]>=3.3.9",

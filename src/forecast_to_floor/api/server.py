@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +18,9 @@ from forecast_to_floor.api.ratelimit import RateLimiter
 from forecast_to_floor.db.engine import get_engine
 from forecast_to_floor.settings import PROJECT_ROOT, get_settings
 
+# Uvicorn configures this logger, so startup notes show in the server log at INFO.
+log = logging.getLogger("uvicorn.error")
+
 
 def _psycopg_url(sqlalchemy_url: str) -> str:
     return sqlalchemy_url.replace("postgresql+psycopg://", "postgresql://", 1)
@@ -22,10 +28,13 @@ def _psycopg_url(sqlalchemy_url: str) -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    from langchain_core.tracers.langchain import wait_for_all_tracers
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
     from psycopg_pool import AsyncConnectionPool
 
     from forecast_to_floor.agent.graph import build_agent
+    from forecast_to_floor.agent.threads import prune_forever
+    from forecast_to_floor.agent.tracing import tracing_enabled, tracing_project
 
     s = get_settings()
     app.state.engine = get_engine()
@@ -41,9 +50,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     saver = AsyncPostgresSaver(pool)  # type: ignore[arg-type]
     await saver.setup()
     app.state.graph = build_agent(app.state.engine, checkpointer=saver)
+    if tracing_enabled():
+        log.info("LangSmith tracing on (project %s)", tracing_project())
+    else:
+        log.info("LangSmith tracing off")
+    pruning = None
+    if s.thread_retention_days > 0:
+        log.info("Conversations are deleted after %d idle day(s)", s.thread_retention_days)
+        pruning = asyncio.create_task(prune_forever(saver, s.thread_retention_days, log=log))
     try:
         yield
     finally:
+        if pruning:
+            pruning.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await pruning
+        wait_for_all_tracers()
         await pool.close()
 
 
