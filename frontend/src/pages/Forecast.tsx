@@ -6,6 +6,7 @@ import { AskButton } from "@/components/chat/AskButton";
 import { forecastPrompt } from "@/components/chat/askPrompts";
 import { promptText } from "@/components/chat/followUps";
 import { useAnalystView } from "@/components/chat/runtime";
+import { WhyForecast } from "@/components/forecast/WhyForecast";
 import { PageContainer } from "@/components/page";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/controls";
@@ -92,6 +93,7 @@ export function ForecastPage() {
   const wh = useWarehouses();
   const overview = useOverview();
   const [picked, setPicked] = useState<string | null>(null);
+  const [dayPick, setDayPick] = useState<{ warehouse: string; date: string } | null>(null);
   const warehouse = picked ?? wh.data?.[0]?.warehouse ?? "Prague_1";
   const start = addDays(FORECAST_ORIGIN, -(HISTORY_DAYS - 1));
   const actuals = useActuals(warehouse, start, FORECAST_ORIGIN);
@@ -122,6 +124,15 @@ export function ForecastPage() {
     return a.length ? a.reduce((s, r) => s + r.orders, 0) / a.length : undefined;
   }, [actuals.data]);
   const hasForecast = (forecast.data?.length ?? 0) > 0;
+  const forecastDays = useMemo(() => forecast.data ?? [], [forecast.data]);
+  // The explained day: the one picked for this warehouse, else its first holiday, else its peak day.
+  const day = useMemo(() => {
+    if (dayPick?.warehouse === warehouse && forecastDays.some((f) => f.date === dayPick.date)) return dayPick.date;
+    return (forecastDays.find((f) => f.holiday_name) ?? [...forecastDays].sort((a, b) => b.yhat - a.yhat)[0])?.date;
+  }, [dayPick, warehouse, forecastDays]);
+  const pickDay = (d: string) => {
+    if (forecastDays.some((f) => f.date === d)) setDayPick({ warehouse, date: d });
+  };
   const holidays = (forecast.data ?? []).filter((f) => f.holiday_name);
   const calendar = useMemo(() => [...holidaysFromRows(actuals.data ?? []), ...holidaysFromRows(forecast.data ?? [])], [actuals.data, forecast.data]);
 
@@ -166,7 +177,7 @@ export function ForecastPage() {
         <CardHeader
           icon={<TrendingUpIcon />}
           title={`Daily orders · ${warehouse.replace("_", " ")}`}
-          description={`Last ${HISTORY_DAYS} days of actuals, then the test-period forecast with its P10–P90 band.`}
+          description={`Last ${HISTORY_DAYS} days of actuals, then the test-period forecast with its P10–P90 band. Click or tap a forecast day to see why it is what it is.`}
           actions={<AskButton prompt={forecastPrompt(warehouse)} />}
         />
         <CardBody className="space-y-3">
@@ -192,11 +203,16 @@ export function ForecastPage() {
                 band={hasForecast ? { lo: "p10", hi: "p90", label: "P10–P90" } : undefined}
                 marker={{ x: FORECAST_ORIGIN, label: "Forecast origin" }}
                 holidays={calendar}
+                selected={hasForecast ? day : undefined}
+                selectedLabel="Explained"
+                onSelect={hasForecast ? pickDay : undefined}
               />
             </>
           )}
         </CardBody>
       </Card>
+
+      {hasForecast && <WhyForecast warehouse={warehouse} days={forecastDays} day={day} onDay={pickDay} />}
 
       <Card>
         <CardHeader

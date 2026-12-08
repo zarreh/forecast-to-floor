@@ -15,6 +15,7 @@ import {
   rightAxis,
   scatterGroups,
   tableMode,
+  waterfall,
 } from "./queryChart";
 
 const WH = ["Prague_1", "Brno_1", "Munich_1"];
@@ -125,5 +126,31 @@ describe("multiples, heatmap and scatter", () => {
     const pts = [{ snow: 0, orders: 1, wh: "a" }, { snow: 2, orders: 3, wh: "b" }, { snow: null, orders: 3, wh: "b" }];
     expect(scatterGroups(pts, { type: "scatter", x: "snow", y: ["orders"] })[0]?.points).toHaveLength(2);
     expect(scatterGroups(pts, { type: "scatter", x: "snow", y: ["orders"], series: "wh" }).map((g) => g.name)).toEqual(["a", "b"]);
+  });
+});
+
+describe("waterfall", () => {
+  const chart = { type: "waterfall" as const, x: "step", y: ["orders"] };
+  const rows = [
+    { step: "Recent level", orders: 1000 },
+    { step: "Holidays", orders: -300 },
+    { step: "Calendar", orders: 100 },
+    { step: "Final forecast", orders: 800 },
+  ];
+  it("floats each step from the running total and anchors the totals at the floor", () => {
+    const { steps, domain } = waterfall(rows, chart);
+    expect(steps.map((s) => s.kind)).toEqual(["total", "down", "up", "total"]);
+    expect(steps[1]?.range).toEqual([700, 1000]);
+    expect(steps.map((s) => s.after)).toEqual([1000, 700, 800, 800]);
+    expect(steps[2]?.range).toEqual([700, 800]);
+    const floor = domain[0];
+    expect(floor).toBeGreaterThan(0);
+    expect(floor).toBeLessThan(700);
+    expect(steps[0]?.range).toEqual([floor, 1000]);
+    expect(steps[3]?.range).toEqual([floor, 800]);
+    expect(domain[1]).toBeGreaterThan(1000);
+  });
+  it("draws nothing without at least two numbers", () => {
+    expect(waterfall([{ step: "a", orders: 1 }], chart).steps).toEqual([]);
   });
 });

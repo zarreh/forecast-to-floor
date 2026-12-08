@@ -50,13 +50,14 @@ offers a follow-up. The gallery on the right filters by area and by *Not on the 
 </figcaption>
 </figure>
 
-**Prompt gallery.** 21 ready-made questions in four areas. The twelve with a blue *Not on the
-dashboard* badge answer things no page shows: the backtest staffing studies on actual demand, the
-synthetic staffing assumptions, solver and training run times, the best WMAPE per experiment round,
+**Prompt gallery.** 24 ready-made questions in four areas. The fourteen with a blue *Not on the
+dashboard* badge answer things no page shows: what drives a warehouse's whole test-period
+forecast and which feature families matter where (SHAP), the backtest staffing studies on actual
+demand, the synthetic staffing assumptions, solver and training run times, the best WMAPE per experiment round,
 the busiest days on record, weekday patterns, yearly and monthly totals, orders against snowfall, a
 warehouse by weekday heatmap and blackout days. Most of these go through the guarded read-only SQL
 tool and come back as charts. Every prompt was run against the agent on the local `qwen3:8b` model and its
-figures checked against SQL; candidates it kept getting wrong were dropped, and three of the
+figures checked against SQL; candidates it kept getting wrong were dropped, and five of the
 beyond-dashboard questions are in the [evaluation suite](../agent/examples.md#question-bank).
 
 **Charts on demand.** Every table the analyst gets back carries a chart: picked from the shape of
@@ -138,6 +139,15 @@ markers and a totals table (click a row to chart it).
 </figcaption>
 </figure>
 
+**Why this forecast?** Click or tap a forecast day on the chart (or pick one; it opens on the
+warehouse's first holiday) and the card below splits that day's forecast into what the model
+attributes it to: a waterfall from the recent level through the model baseline and the feature
+families to the TFT blend and the final forecast, in orders that add up, next to the largest single
+features with their values (*Day off in the next 3 days = yes +757* on Good Friday in Prague_1). Its
+**Ask AI** button asks the analyst the same question, and the selected day goes along as page
+context, so *"why is this day so high?"* works too. The method is on
+[Explainability](../forecast/explainability.md#why-this-forecast-shap).
+
 ## Model Lab { #model-lab }
 
 <figure class="screen" markdown>
@@ -197,7 +207,7 @@ warehouse.
 | --- | --- |
 | `GET /api/health`, `/api/overview` | Liveness and the overview KPIs |
 | `GET /api/warehouses`, `/actuals`, `/holidays` | History and calendar |
-| `GET /api/forecast`, `/leaderboard`, `/origins`, `/compare`, `/backtest-series`, `/feature-importance` | Forecast and model comparison |
+| `GET /api/forecast`, `/forecast/explain`, `/leaderboard`, `/origins`, `/compare`, `/backtest-series`, `/feature-importance` | Forecast and model comparison |
 | `GET /api/staffing/plans`, `/evaluations`, `/roster`, `/daily` | Staffing plans and KPIs |
 | `POST /api/staffing/what-if` | Bounded re-planning (rate-limited: 20 per minute, 300 per day) |
 | `POST /api/agent`, `GET /api/threads/{id}` | Agent run (SSE) and thread restore |

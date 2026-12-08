@@ -32,6 +32,9 @@ export const PROMPTS: readonly Prompt[] = [
   // Forecast
   { id: "f_munich", category: "forecast", beyond: false, output: "chart", text: "What does the forecast look like for Munich_1?", how: "Reads the final forecast with its 80% band" },
   { id: "f_highest", category: "forecast", beyond: false, output: "chart", text: "Which warehouse has the highest forecast in the test period?", how: "Bars of the forecast total per warehouse" },
+  { id: "f_why_day", category: "forecast", beyond: false, output: "chart", text: "Why is Prague_1's forecast so low on 2024-04-01?", how: "SHAP split of one forecast day, as a waterfall" },
+  { id: "f_drivers", category: "forecast", beyond: true, output: "chart", text: "What drives Munich_1's forecast over the test period?", how: "SHAP over the whole test period, as a waterfall" },
+  { id: "f_families", category: "forecast", beyond: true, output: "chart", text: "Which feature families move each warehouse's daily forecast the most?", how: "SHAP by feature family and warehouse, as a heatmap" },
   // Models
   { id: "m_winner", category: "models", beyond: false, output: "chart", text: "Which model family won the backtests?", how: "WMAPE bars from the backtest leaderboard" },
   { id: "m_holidays", category: "models", beyond: false, output: "chart", text: "How do LightGBM and TFT compare on holidays?", how: "Breaks WMAPE down by day type" },

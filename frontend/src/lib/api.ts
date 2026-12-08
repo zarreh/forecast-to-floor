@@ -41,6 +41,25 @@ export interface ForecastRow {
   holiday_name: string | null;
 }
 
+/** The SHAP split of a forecast day (or a warehouse's test period), from the recent level to the forecast. */
+export interface ForecastExplanation {
+  title: string;
+  warehouse: string;
+  date: string | null;
+  days: number;
+  holiday: string | null;
+  /** Name of the non-tree members' term, e.g. "TFT". */
+  blend: string;
+  /** Weight of the explained tree models in the ensemble (0 to 1). */
+  tree_share: number;
+  run_name: string;
+  /** First and last are totals; the steps between add up from one to the other, in whole orders. */
+  steps: { step: string; orders: number }[];
+  /** The largest single features: value is null over a period (it varies by day). */
+  drivers: { feature: string; family: string; value: string | null; orders: number }[];
+  reading: string;
+}
+
 export interface LeaderboardRow {
   setup: string;
   model_type: string;
@@ -273,6 +292,7 @@ export const api = {
   actuals: (p: { warehouse?: string; start?: string; end?: string } = {}) => get<ActualRow[]>("/api/actuals", p),
   holidays: (p: { warehouse?: string; start?: string; end?: string } = {}) => get<HolidayRow[]>("/api/holidays", p),
   forecast: (warehouse?: string) => get<ForecastRow[]>("/api/forecast", { warehouse }),
+  explain: (warehouse: string, date?: string) => get<ForecastExplanation>("/api/forecast/explain", { warehouse, date }),
   leaderboard: (p: { split: Split; best_per_model_type?: boolean; model_type?: string; round?: string; limit?: number }) =>
     get<LeaderboardRow[]>("/api/leaderboard", p),
   origins: () => get<Origin[]>("/api/origins"),

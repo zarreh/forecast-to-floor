@@ -70,6 +70,22 @@ def test_data_endpoints() -> None:
 
 
 @pytest.mark.db
+def test_forecast_explain_endpoint() -> None:
+    from forecast_to_floor.api.server import create_app
+
+    client = TestClient(create_app(with_agent=False))
+    day = client.get(
+        "/api/forecast/explain", params={"warehouse": "Prague_1", "date": "2024-04-01"}
+    ).json()
+    steps = [s["orders"] for s in day["steps"]]
+    assert steps[0] + sum(steps[1:-1]) == steps[-1] and day["holiday"] == "Easter Monday"
+    assert day["drivers"][0]["feature"] and day["reading"].startswith("Starts from")
+    for when in ("2023-1-1", "someday"):
+        bad = client.get("/api/forecast/explain", params={"warehouse": "Prague_1", "date": when})
+        assert bad.status_code == 422
+
+
+@pytest.mark.db
 def test_holidays_endpoint() -> None:
     from forecast_to_floor.api.server import create_app
 

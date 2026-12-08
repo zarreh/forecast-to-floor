@@ -38,6 +38,9 @@ export function TimeChart({
   valueFormatter = int,
   showLegend = true,
   weekly = false,
+  selected,
+  selectedLabel = "Selected",
+  onSelect,
 }: {
   data: readonly object[];
   x?: string;
@@ -50,8 +53,27 @@ export function TimeChart({
   valueFormatter?: (v: number) => string;
   showLegend?: boolean;
   weekly?: boolean;
+  /** A picked x value, marked with a solid line. */
+  selected?: string;
+  selectedLabel?: string;
+  /** Called with the x value under a click or tap; makes the chart clickable. */
+  onSelect?: (x: string) => void;
 }) {
   const data = input as readonly TimeRow[];
+  // A label near the right edge goes on the line's left, so it isn't cut off.
+  const nearEnd = selected !== undefined && data.findIndex((r) => String(r[x]) === selected) > data.length * 0.8;
+  // The clicked day comes from the click's position on the plot area (a point scale), not from Recharts' tooltip
+  // state, which lags a tap by one event.
+  const pick = (event: { clientX: number; target: EventTarget } | undefined) => {
+    const svg = event?.target instanceof Element ? event.target.closest("svg") : null;
+    const clip = svg?.querySelector("clipPath rect");
+    if (!event || !svg || !clip || !onSelect || data.length === 0) return;
+    const left = svg.getBoundingClientRect().left + Number(clip.getAttribute("x"));
+    const width = Number(clip.getAttribute("width")) || 1;
+    const i = Math.round(((event.clientX - left) / width) * (data.length - 1));
+    const row = data[Math.min(data.length - 1, Math.max(0, i))];
+    if (row) onSelect(String(row[x]));
+  };
   const rows = data.map((r) => {
     if (!band) return r;
     const lo = r[band.lo];
@@ -69,7 +91,12 @@ export function TimeChart({
       {showLegend && <Legend items={legend} />}
       <div style={{ height }} className="w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={rows} margin={MARGIN}>
+          <ComposedChart
+            data={rows}
+            margin={MARGIN}
+            onClick={onSelect ? (_state, event) => pick(event) : undefined}
+            className={onSelect ? "cursor-pointer" : undefined}
+          >
             <CartesianGrid {...GRID} />
             <XAxis
               dataKey={x}
@@ -126,6 +153,15 @@ export function TimeChart({
               />
             )}
             {marks.lines}
+            {selected && (
+              <ReferenceLine
+                x={selected}
+                stroke="var(--ink)"
+                strokeOpacity={0.55}
+                strokeWidth={1.5}
+                label={{ value: selectedLabel, position: nearEnd ? "insideTopRight" : "insideTopLeft", fill: "var(--ink)", fontSize: 11 }}
+              />
+            )}
             {series.map((s) => (
               <Line
                 key={s.key}

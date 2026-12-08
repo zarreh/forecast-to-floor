@@ -53,6 +53,7 @@ export const TOOL_LABELS: Record<string, string> = {
   compare_models: "Comparing models",
   get_backtest_series: "Pulling a backtest window",
   get_feature_importance: "Reading feature importance",
+  explain_forecast: "Explaining the forecast",
   get_staffing_plan: "Reading the staffing plans",
   get_roster: "Reading the roster",
   run_staffing_what_if: "Running a what-if re-plan",

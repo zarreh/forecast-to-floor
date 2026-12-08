@@ -184,7 +184,7 @@ def forecast_explanation(
     Returns:
         ``steps`` (a waterfall from the recent level to the forecast, whole orders that add
         up), ``drivers`` (the largest single features), a quotable ``reading`` and context
-        (``title``, ``holiday``, ``days``, ``blend``, ``run_name``).
+        (``title``, ``holiday``, ``days``, ``blend``, ``tree_share``, ``run_name``).
 
     Raises:
         NoExplanationError: If the latest final run has no explanation.
@@ -192,6 +192,11 @@ def forecast_explanation(
     """
     from forecast_to_floor.forecast.explain import reading, waterfall
 
+    if date is not None:
+        try:
+            date = pd.Timestamp(date).date().isoformat()
+        except ValueError as exc:
+            raise ValueError(f"Give the date as YYYY-MM-DD, not '{date}'.") from exc
     run = explained_run(engine)
     params: dict[str, Any] = {"r": run["run_name"], "wh": warehouse, "d": date}
     days = _read(
@@ -288,6 +293,7 @@ def forecast_explanation(
         "days": n,
         "holiday": holiday,
         "blend": blend,
+        "tree_share": float(run["tree_share"]),
         "run_name": run["run_name"],
         "steps": steps,
         "drivers": drivers,

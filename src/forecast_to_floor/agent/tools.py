@@ -313,7 +313,7 @@ def build_tools(engine: Engine) -> list[BaseTool]:
             holiday=out["holiday"],
             days=out["days"],
             drivers=_records(out["drivers"]),
-            note=(
+            blend_note=(
                 f"Orders the model attributes to each family; the {out['blend']} blend is what "
                 f"the {out['blend']} models add, not explained by SHAP."
             ),

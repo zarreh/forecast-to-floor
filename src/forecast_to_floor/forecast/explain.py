@@ -349,7 +349,9 @@ def reading(
             else f"{r.feature} {signed(r.orders)}"
             for r in top.itertuples()
         )
-        parts.append(f"{s['step']} {signed(s['orders'])}" + (f" ({named})" if named else ""))
+        parts.append(
+            f"{s['step']} {signed(s['orders'])}" + (f" (including {named})" if named else "")
+        )
     text_ = f"Starts from the recent level of {steps[0]['orders']:,} ({level_note}). "
     text_ += "Largest effects the model attributes: " + "; ".join(parts) + ". "
     blend = next((s for s in steps if s["step"] == f"{blend_name} blend"), None)

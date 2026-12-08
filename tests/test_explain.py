@@ -226,5 +226,8 @@ def test_reading_names_the_largest_families_and_their_features() -> None:
     )
     text = reading(steps, drivers, "14 days to 2024-03-15", "TFT")
     assert text.startswith("Starts from the recent level of 10,135 (14 days to 2024-03-15).")
-    assert "Holidays & closures -734 (holiday_group=easter -871, shops_closed=yes +233)" in text
+    assert (
+        "Holidays & closures -734 (including holiday_group=easter -871, shops_closed=yes +233)"
+        in text
+    )
     assert "Tree models 9,041; TFT blend +413; final forecast 9,454." in text

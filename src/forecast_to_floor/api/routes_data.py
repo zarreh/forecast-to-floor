@@ -92,6 +92,18 @@ def forecast(request: Request, warehouse: str | None = None) -> list[dict[str, A
     return records(repo.final_forecast(_engine(request), warehouse))
 
 
+@router.get("/forecast/explain")
+def forecast_explain(request: Request, warehouse: str, date: str | None = None) -> dict[str, Any]:
+    """The SHAP waterfall of one forecast day (or the warehouse's whole test period)."""
+    try:
+        out = repo.forecast_explanation(_engine(request), warehouse, date)
+    except repo.NoExplanationError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {**out, "drivers": records(out["drivers"])}
+
+
 @router.get("/leaderboard")
 def leaderboard(
     request: Request,

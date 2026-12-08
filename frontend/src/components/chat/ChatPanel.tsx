@@ -123,7 +123,7 @@ export function ChatPanel() {
           <div className="min-w-0 flex-1">
             <h2 className="text-sm leading-tight font-semibold">Floor Analyst</h2>
             <p className="text-muted-foreground truncate text-[11px] leading-tight">
-              {running ? "Answering…" : "AI agent · 12 database tools"}
+              {running ? "Answering…" : "AI agent · 13 database tools"}
             </p>
           </div>
           <Button variant="ghost" size={width < 400 ? "icon-sm" : "sm"} onClick={newChat} disabled={running} title="Start a new conversation" aria-label="New chat">

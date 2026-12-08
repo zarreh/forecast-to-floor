@@ -71,7 +71,7 @@ export function AnalystPage() {
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="What the analyst can do" description="12 typed, read-only tools on the same database as the dashboard." />
+          <CardHeader title="What the analyst can do" description="13 typed, read-only tools on the same database as the dashboard." />
           <CardBody>
             <Capabilities />
           </CardBody>

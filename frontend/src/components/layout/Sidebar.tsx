@@ -60,7 +60,7 @@ function AskAiLink({ compact }: { compact: boolean }) {
       {!compact && (
         <span className="min-w-0">
           <span className="block text-[13.5px] leading-tight font-semibold">Ask AI</span>
-          <span className="text-muted-foreground block truncate text-[11px]">Floor Analyst · 12 tools</span>
+          <span className="text-muted-foreground block truncate text-[11px]">Floor Analyst · 13 tools</span>
         </span>
       )}
     </Link>

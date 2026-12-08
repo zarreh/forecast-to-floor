@@ -16,6 +16,9 @@ export const useLeaderboard = (split: Split, best: boolean) =>
 
 export const useForecast = (warehouse?: string) => useApi(`forecast:${warehouse ?? "*"}`, () => api.forecast(warehouse));
 
+export const useExplanation = (warehouse: string, date: string | undefined) =>
+  useApi(date ? `explain:${warehouse}:${date}` : null, () => api.explain(warehouse, date));
+
 export const useActuals = (warehouse?: string, start?: string, end?: string) =>
   useApi(`actuals:${warehouse ?? "*"}:${start ?? ""}:${end ?? ""}`, () => api.actuals({ warehouse, start, end }));
 

@@ -21,6 +21,8 @@ export function backtestPrompt(setups: readonly string[], origin: string, wareho
   return `Show forecast vs actual for ${who} at the ${origin} origin in ${warehouse}. Where did they miss most?`;
 }
 
+export const explainPrompt = (warehouse: string, day: string) => `What drives ${warehouse}'s forecast on ${day}?`;
+
 export const featurePrompt = (setup: string) => `Which features matter most to the ${setup} model?`;
 
 export const rosterPrompt = (kind: string, warehouse: string) => `Show the ${kind} roster for ${warehouse} and explain its weekly pattern.`;

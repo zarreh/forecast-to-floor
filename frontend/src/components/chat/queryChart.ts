@@ -6,8 +6,8 @@ import { familyLabel } from "@/lib/palette";
 
 import type { Row } from "./toolVisual";
 
-export type ChartType = "line" | "bar" | "diverging" | "heatmap" | "multiples" | "scatter" | "tiles";
-export const CHART_TYPES: readonly ChartType[] = ["line", "bar", "diverging", "heatmap", "multiples", "scatter", "tiles"];
+export type ChartType = "line" | "bar" | "diverging" | "heatmap" | "multiples" | "scatter" | "tiles" | "waterfall";
+export const CHART_TYPES: readonly ChartType[] = ["line", "bar", "diverging", "heatmap", "multiples", "scatter", "tiles", "waterfall"];
 
 export interface ChartSpec {
   type: ChartType;
@@ -237,4 +237,45 @@ export function scatterGroups(rows: readonly Row[], chart: ChartSpec): { name: s
 export function tableMode(chart: ChartSpec, rows: readonly Row[]): "shown" | "toggle" | "none" {
   if (chart.type === "tiles") return "none";
   return rows.length <= SHOWN_ROWS ? "shown" : "toggle";
+}
+
+export interface WaterfallStep {
+  label: string;
+  /** Where the bar starts and ends on the value axis. */
+  range: [number, number];
+  value: number;
+  kind: "total" | "up" | "down";
+  /** The running total once this step is applied. */
+  after: number;
+}
+
+/** A running total as floating bars: the first and last rows are totals, the rows between step up or down from the
+ * previous total. Totals start at the axis floor, which sits just below the lowest running total rather than at 0, so
+ * steps a fraction of the total stay visible. */
+export function waterfall(rows: readonly Row[], chart: ChartSpec): { steps: WaterfallStep[]; domain: [number, number] } {
+  const x = chart.x ?? "";
+  const y = chart.y?.[0] ?? "";
+  const points = rows.filter((r) => typeof r[y] === "number");
+  if (points.length < 2) return { steps: [], domain: [0, 1] };
+  const totals = new Set([0, points.length - 1]);
+  let running = 0;
+  const raw = points.map((r, i) => {
+    const value = Number(r[y]);
+    const start = totals.has(i) ? 0 : running;
+    running = totals.has(i) ? value : running + value;
+    return { label: text(r[x]), value, start, end: running, kind: totals.has(i) ? ("total" as const) : value >= 0 ? ("up" as const) : ("down" as const) };
+  });
+  const ends = raw.flatMap((s) => (s.kind === "total" ? [s.end] : [s.start, s.end]));
+  const lo = Math.min(...ends);
+  const hi = Math.max(...ends);
+  const pad = (hi - lo) * 0.6 || Math.abs(hi) * 0.05 || 1;
+  const floor = lo >= 0 ? Math.max(0, lo - pad) : lo - pad;
+  const steps = raw.map((s) => ({
+    label: s.label,
+    value: s.value,
+    kind: s.kind,
+    after: s.end,
+    range: (s.kind === "total" ? [floor, s.end] : [Math.min(s.start, s.end), Math.max(s.start, s.end)]) as [number, number],
+  }));
+  return { steps, domain: [floor, hi + (hi - floor) * 0.04] };
 }

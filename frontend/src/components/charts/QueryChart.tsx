@@ -35,6 +35,8 @@ import {
   rightAxis,
   scatterGroups,
   text,
+  waterfall,
+  type WaterfallStep,
 } from "@/components/chat/queryChart";
 import type { Row } from "@/components/chat/toolVisual";
 import { humanize } from "@/lib/format";
@@ -393,6 +395,68 @@ function Tiles({ row, rows }: { row: Row; rows: readonly Row[] }) {
   );
 }
 
+const STEP_COLOR: Record<WaterfallStep["kind"], string> = { total: "var(--chart-2)", up: "var(--chart-1)", down: "var(--chart-8)" };
+const STEP_LABEL_CHARS = 24;
+
+/** A running total from one total to another: the steps float between them, red where they add and blue where they
+ * remove, each labelled with its signed value; the totals sit on the axis floor (which needn't be 0). */
+export function WaterfallQuery({ chart, rows }: { chart: ChartSpec; rows: readonly Row[] }) {
+  const { steps, domain } = waterfall(rows, chart);
+  const fmt = formatterFor(chart.y?.[0], rows);
+  const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt.full(Math.abs(v))}`;
+  const data = steps.map((s) => ({
+    ...s,
+    name: s.label.length > STEP_LABEL_CHARS ? `${s.label.slice(0, STEP_LABEL_CHARS - 1)}…` : s.label,
+    text: s.kind === "total" ? fmt.full(s.value) : signed(s.value),
+  }));
+  if (!data.length) return null;
+  const width = Math.min(170, 14 + 6.2 * Math.max(...data.map((d) => d.name.length)));
+  return (
+    <div className="space-y-2">
+      <Legend
+        items={[
+          { label: "Adds orders", color: STEP_COLOR.up, kind: "square" },
+          { label: "Removes orders", color: STEP_COLOR.down, kind: "square" },
+          { label: "Total", color: STEP_COLOR.total, kind: "square" },
+        ]}
+      />
+      <ResponsiveContainer width="100%" height={Math.max(140, data.length * BAR_ROW + 36)}>
+        <ComposedChart data={data} layout="vertical" margin={{ top: 4, right: 58, bottom: 0, left: 0 }}>
+          <CartesianGrid {...GRID} vertical horizontal={false} />
+          <YAxis type="category" dataKey="name" {...AXIS} axisLine={false} width={width} interval={0} />
+          <XAxis type="number" {...AXIS} domain={domain} allowDataOverflow tickFormatter={(v: number) => fmt.short(v)} />
+          <Tooltip
+            cursor={{ fill: "var(--line)", fillOpacity: 0.35 }}
+            content={(p) => {
+              const step = (p.payload?.[0] as TooltipItem | undefined)?.payload as (typeof data)[number] | undefined;
+              if (!p.active || !step) return null;
+              return (
+                <div className="bg-popover text-popover-foreground shadow-pop min-w-44 rounded-lg border px-3 py-2 text-xs">
+                  <div className="mb-1 font-medium">{step.label}</div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: STEP_COLOR[step.kind] }} />
+                    <span className="text-muted-foreground flex-1">{step.kind === "total" ? "Total" : "Step"}</span>
+                    <span className="font-medium tabular-nums">{step.text}</span>
+                  </div>
+                  {step.kind !== "total" && (
+                    <div className="text-muted-foreground mt-1.5 border-t pt-1.5 tabular-nums">Running total {fmt.full(step.after)}</div>
+                  )}
+                </div>
+              );
+            }}
+          />
+          <Bar dataKey="range" name={humanize(chart.y?.[0] ?? "")} maxBarSize={22} radius={3} isAnimationActive={false}>
+            {data.map((d, i) => (
+              <Cell key={i} fill={STEP_COLOR[d.kind]} fillOpacity={d.kind === "total" ? 0.85 : 1} />
+            ))}
+            <LabelList dataKey="text" position="right" {...muted} />
+          </Bar>
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 /** Any chart a table result asks for. `wide` is the full-screen view. */
 export function QueryChart({ chart, rows, wide = false }: { chart: ChartSpec; rows: readonly Row[]; wide?: boolean }) {
   const height = wide ? 460 : 210;
@@ -405,6 +469,8 @@ export function QueryChart({ chart, rows, wide = false }: { chart: ChartSpec; ro
       return <MultiplesQuery chart={chart} rows={rows} wide={wide} />;
     case "scatter":
       return <ScatterQuery chart={chart} rows={rows} height={height} />;
+    case "waterfall":
+      return <WaterfallQuery chart={chart} rows={rows} />;
     default:
       return <CartesianQuery chart={chart} rows={rows} height={height} />;
   }

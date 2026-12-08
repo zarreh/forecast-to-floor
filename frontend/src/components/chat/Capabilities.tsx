@@ -12,8 +12,8 @@ const GROUPS: { Icon: LucideIcon; title: string; body: string; tools: string[] }
   {
     Icon: TrendingUpIcon,
     title: "Forecast and backtests",
-    body: "The final forecast and its 80% band, every experiment's backtest, breakdowns, single windows and feature importance.",
-    tools: ["get_forecast", "get_model_leaderboard", "compare_models", "get_backtest_series", "get_feature_importance"],
+    body: "The final forecast and its 80% band, why each day is what it is (SHAP), every experiment's backtest, breakdowns, single windows and feature importance.",
+    tools: ["get_forecast", "explain_forecast", "get_model_leaderboard", "compare_models", "get_backtest_series", "get_feature_importance"],
   },
   {
     Icon: UsersIcon,
@@ -38,7 +38,7 @@ const HOW = [
 
 export const DOCS_AGENT_URL = "https://docs-f2f.zarreh.ai/agent/";
 
-/** What the Floor Analyst can reach: its 12 tools in four groups, and how it works. */
+/** What the Floor Analyst can reach: its 13 tools in four groups, and how it works. */
 export function Capabilities() {
   return (
     <div className="space-y-4">
