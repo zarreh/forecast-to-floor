@@ -45,8 +45,18 @@ uv run f2f forecast ensemble ens_gbm_tft_mean --method mean \
     --member r3_tuned_lightgbm:lightgbm_tuned \
     --member r3_tuned_xgboost:xgboost_tuned \
     --member r1_families:tft                                             # Round 4
+for r in r5_preholiday r5_seeds r5_young r5_young_ablation r5_tft; do    # Round 5 (tuning origins)
+  uv run f2f forecast backtest configs/experiments/$r.yaml
+done
+uv run f2f forecast backtest configs/experiments/r5_young_ablation.yaml --split confirm --only lgbm_trend_only_s42 --only lgbm_trend_only_s1
+uv run f2f forecast backtest configs/experiments/r5_young.yaml --split confirm --only xgb_young_feats_s42 --only xgb_young_feats_s1
+uv run f2f forecast backtest configs/experiments/r5_tft.yaml --split confirm --only tft_ahead
+uv run f2f forecast ensemble r5_gbm_tft_both --method family_mean --round r5_ensembles \
+    --member r5_young_ablation:lgbm_trend_only_s42 --member r5_young_ablation:lgbm_trend_only_s1 \
+    --member r5_young:xgb_young_feats_s42 --member r5_young:xgb_young_feats_s1 \
+    --member r5_tft:tft_ahead --member r1_families:tft
 uv run f2f forecast leaderboard --split confirm                          # inspect
-uv run f2f forecast final r4_ensembles:ens_gbm_tft_mean                  # refit + test-period forecast
+uv run f2f forecast final r5_ensembles:r5_gbm_tft_both --run-name final_v2  # refit + test-period forecast
 uv run f2f forecast submit                                               # optional: Kaggle late submission
 ```
 
@@ -100,6 +110,6 @@ durations in `forecast.backtest_run` and `optim.plan`; the other rows are estima
 ## What you should see
 
 After the steps above, `uv run f2f forecast leaderboard --split confirm` ranks the ensemble at
-the top on confirm WMAPE (4.71% for `ens_gbm_tft_mean` in the stored run), `forecast.final_forecast` has 397
+the top on confirm WMAPE (4.64% for `r5_gbm_tft_both` in the stored run), `forecast.final_forecast` has 397
 rows, and `optim.plan` has eight plans (four studies × two kinds). Exact numbers can differ in the
 last decimals across hardware and library versions; the ranking and the lessons should not.

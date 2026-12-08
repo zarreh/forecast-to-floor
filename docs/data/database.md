@@ -180,6 +180,6 @@ The load is idempotent: one transaction replaces `raw` and `core` content.
 | `optim.plan_daily` | plan × warehouse × date × shift | 10,242 | same |
 | `optim.plan_evaluation` | plan × demand set × warehouse | 112 | same |
 
-Setups are identified as `round:setup` (for example `r4_ensembles:ens_gbm_tft_mean`), so names
+Setups are identified as `round:setup` (for example `r5_ensembles:r5_gbm_tft_both`), so names
 are unique across experiment rounds. The agent's read-only SQL tool sees `core`, `forecast` and
 `optim`, never `raw` or `app` ([Tools & guardrails](../agent/tools.md)).

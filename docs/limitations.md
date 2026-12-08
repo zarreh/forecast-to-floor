@@ -8,18 +8,24 @@ description: "What this project does not do, where it is weak, and what comes ne
 ## Limitations
 
 !!! failure "Forecast"
-    - **Pre-holiday days are under-forecast.** On the confirm origins they score 12.1% WMAPE with
-      −8.9% bias, against 4.5% on regular days. The Christmas rush (+50% in 2023) is the clearest
-      case ([Figure 14](forecast/experiments.md#where-it-still-struggles)).
-    - **Munich_1 is the hardest series** (10.1% WMAPE, +5.3% bias): a fast, uneven ramp-up with
-      closed Sundays and less than three years of history.
+    - **Pre-holiday days are under-forecast.** On the confirm origins they score 11.9% WMAPE with
+      −9.0% bias, against 4.4% on regular days. The Christmas rush (+50% in 2023) is the clearest
+      case ([Figure 14](forecast/experiments.md#where-it-still-struggles)). Round 5's next-holiday
+      and last-year-effect features did not fix it, because the run-up grows every year.
+    - **Munich_1 is the hardest series** (9.6% WMAPE, +6.0% bias): a fast, uneven ramp-up with
+      closed Sundays and less than three years of history. Warehouse-age and trend features,
+      shorter recency and a separate young-warehouse model did not help it.
     - **Only ten origins.** Seven tuning origins make ensemble weights and hyper-parameters easy
       to overfit, and the confirm set (three origins) cannot distinguish 0.2 pp differences. The
       origin-to-origin spread (± 0.34 to ± 2.0) is larger than many of the effects reported.
+    - **Seed noise is as large as most effects.** Re-training with another random seed moves
+      tuning WMAPE by up to 0.3 pp. Rounds 1–4 compared single-seed runs; Round 5 uses seed means.
+    - **The confirm origins have been seen.** Round 5 was selected on the tuning origins, but the
+      confirm results of Round 4 were already known, so confirm is no longer a clean holdout.
     - **The Kaggle score is pending.** All accuracy figures are backtest estimates. The test
       window's holiday mix (Easter, Labour Day, 8–9 May) differs from any single backtest window,
       and the competition's top scores (3.60–3.98% MAPE) are lower than this project's estimate of
-      4.7–5.9%.
+      4.6–5.5%.
     - **Intervals cannot anticipate regime shifts.** The September 2022 slowdown was covered only
       51% by the 80% interval ([Uncertainty](forecast/uncertainty.md#calibration)).
 
@@ -46,10 +52,13 @@ description: "What this project does not do, where it is weak, and what comes ne
 - [x] Residual-based scenarios and a two-stage staffing MILP with out-of-sample evaluation
 - [x] LangGraph analyst with guardrails, React dashboard, Docker deployment
 - [ ] **Score the Kaggle late submission** and add the real public and private MAPE
-- [ ] **Pre-holiday uplift features** (days to the next peak, last year's peak ratio) or a dedicated
-  holiday model, aimed at the −8.9% pre-holiday bias
-- [ ] **A recency-weighted model for Munich**, and a check that young warehouses are not hurt by
-  global training
+- [x] **Round 5 targeted fixes:** pre-holiday features (not adopted), young-warehouse features
+  (adopted, though they helped Frankfurt and the autumn-2022 slowdown rather than Munich), a
+  holiday-aware TFT and a seed-noise study
+- [ ] **A growth-aware Christmas uplift**: scale last year's run-up by how much the run-up itself
+  has grown, aimed at the −9.0% pre-holiday bias
+- [ ] **Munich drivers the data lacks** (capacity, marketing, delivery area), or a hierarchical
+  model that borrows the ramp-up shape of other young warehouses
 - [ ] **More origins** (a denser rolling grid) to make weights and tuning less noisy, and
   conformal intervals that adapt to regime shifts
 - [ ] **A richer labour model**: absence, hiring lead time, shift-change cost and a multi-week

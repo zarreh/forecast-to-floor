@@ -21,8 +21,8 @@ The project has three parts:
 
 | | |
 | --- | --- |
-| **Final model** | Equal-weight ensemble of tuned LightGBM, tuned XGBoost and a Temporal Fusion Transformer |
-| **Backtest WMAPE** | 5.30% on 7 tuning origins · **4.71% ± 0.34 on 3 held-back confirm origins** (bias −0.1%) |
+| **Final model** | Ensemble giving a third each to tuned LightGBM, tuned XGBoost (both with a trend feature, two seeds each) and a Temporal Fusion Transformer (two variants) |
+| **Backtest WMAPE** | 4.90% on 7 tuning origins · **4.64% ± 0.57 on 3 held-back confirm origins** (bias −0.3%) |
 | **Beat** | Default LightGBM 4.73% ± 1.08 · TFT 6.07% · AutoARIMA 5.97% · Prophet 7.00% (confirm) |
 | **Staffing** | Two-stage stochastic MILP: 0.2–0.3% cheaper out of sample than planning on the point forecast; the gain grows as overtime and temp flexibility shrink |
 | **AI analyst** | 12 typed tools, scope guard, call limits, guarded read-only SQL, Postgres threads, AG-UI streaming |
@@ -50,10 +50,12 @@ Reproduce the forecasting and staffing results:
 ```bash
 uv run f2f forecast backtest configs/experiments/r1_families.yaml        # and r2*, r3* rounds
 uv run f2f forecast tune lightgbm --trials 50                             # Optuna, tuning origins
-uv run f2f forecast ensemble ens_gbm_tft_mean --method mean \
-    --member r3_tuned_lightgbm:lightgbm_tuned --member r3_tuned_xgboost:xgboost_tuned \
-    --member r1_families:tft
-uv run f2f forecast final r4_ensembles:ens_gbm_tft_mean                   # test-period forecast
+uv run f2f forecast backtest configs/experiments/r5_young_ablation.yaml  # and the other r5_* rounds
+uv run f2f forecast ensemble r5_gbm_tft_both --method family_mean --round r5_ensembles \
+    --member r5_young_ablation:lgbm_trend_only_s42 --member r5_young_ablation:lgbm_trend_only_s1 \
+    --member r5_young:xgb_young_feats_s42 --member r5_young:xgb_young_feats_s1 \
+    --member r5_tft:tft_ahead --member r1_families:tft
+uv run f2f forecast final r5_ensembles:r5_gbm_tft_both --run-name final_v2  # test-period forecast
 uv run f2f optim params && uv run f2f optim study --name test_period     # staffing plans
 ```
 

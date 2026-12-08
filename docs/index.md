@@ -34,17 +34,17 @@ Built on the [Rohlik Orders Forecasting Challenge](https://www.kaggle.com/compet
 <div class="kpis" markdown>
 <div class="kpi accent" markdown>
 <span class="kpi-label">Confirm WMAPE</span>
-<span class="kpi-value">4.71%</span>
-<span class="kpi-note">± 0.34 over 3 held-back origins · bias −0.1%</span>
+<span class="kpi-value">4.64%</span>
+<span class="kpi-note">± 0.57 over 3 held-back origins · bias −0.3%</span>
 </div>
 <div class="kpi" markdown>
 <span class="kpi-label">Tuning WMAPE</span>
-<span class="kpi-value">5.30%</span>
-<span class="kpi-note">± 1.66 over 7 origins · weights fitted leave-one-origin-out</span>
+<span class="kpi-value">4.90%</span>
+<span class="kpi-note">± 1.19 over 7 origins · scored leave-one-origin-out</span>
 </div>
 <div class="kpi" markdown>
 <span class="kpi-label">Kaggle-style MAPE</span>
-<span class="kpi-value">4.76%</span>
+<span class="kpi-value">4.63%</span>
 <span class="kpi-note">on the confirm origins: an estimate, not a leaderboard score</span>
 </div>
 <div class="kpi" markdown>
@@ -78,9 +78,9 @@ Built on the [Rohlik Orders Forecasting Challenge](https://www.kaggle.com/compet
 ![Model families on the rolling-origin backtests](assets/figures/model-leaderboard-light.png#only-light){ loading=lazy }
 ![Model families on the rolling-origin backtests](assets/figures/model-leaderboard-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
-**Final model.** An equal-weight ensemble of tuned LightGBM, tuned XGBoost and a Temporal Fusion
-Transformer beats every single model on the held-back origins and has the smallest spread
-across them. [Details](forecast/experiments.md).
+**Final model.** An ensemble that gives a third each to LightGBM, XGBoost (both tuned, with a
+trend feature, two seeds each) and the Temporal Fusion Transformer (two variants). It beats every
+single model on both the tuning and the held-back origins. [Details](forecast/experiments.md).
 </figcaption>
 </figure>
 

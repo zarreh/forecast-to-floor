@@ -5,14 +5,14 @@ description: "The equal-weight ensemble refitted on all history and its forecast
 
 # Final forecast
 
-The selected setup, the equal-weight ensemble of tuned LightGBM, tuned XGBoost and the TFT, was
-refitted on all history up to **2024-03-15** and forecast the 397 rows of the Kaggle test period
+The selected setup, the Round 5 ensemble that gives a third each to LightGBM (two seeds),
+XGBoost (two seeds) and the TFT (two variants), was refitted on all history up to **2024-03-15** and forecast the 397 rows of the Kaggle test period
 (16 March to 15 May 2024). Bands come from the error model fitted on the same ensemble's
 backtests ([Uncertainty](uncertainty.md)).
 
 ```bash
-uv run f2f forecast final r4_ensembles:ens_gbm_tft_mean   # writes forecast.final_run / final_forecast
-uv run f2f forecast submit                                 # late-submit to Kaggle, store the score
+uv run f2f forecast final r5_ensembles:r5_gbm_tft_both --run-name final_v2  # forecast.final_run / final_forecast
+uv run f2f forecast submit                                 # late-submit the latest run, store the score
 ```
 
 <figure class="fig" markdown>
@@ -26,13 +26,15 @@ warehouse. Amber lines are holidays; the shaded area is the test period.
 
 | Warehouse | Forecast orders (61 days) | 80% interval of the total | Interval width |
 | --- | ---: | ---: | ---: |
-| Prague_1 | 605,856 | 548,011 – 672,959 | 20.6% |
-| Brno_1 | 538,946 | 486,595 – 595,641 | 20.2% |
-| Budapest_1 | 384,073 | 346,244 – 423,682 | 20.2% |
-| Prague_2 | 363,394 | 328,561 – 401,624 | 20.1% |
-| Prague_3 | 327,133 | 295,913 – 362,160 | 20.3% |
-| Munich_1 | 288,598 | 261,863 – 319,007 | 19.8% |
-| Frankfurt_1 | 89,069 | 80,461 – 98,708 | 20.4% |
+| Prague_1 | 608,134 | 553,028 – 672,894 | 19.7% |
+| Brno_1 | 542,789 | 492,308 – 597,515 | 19.4% |
+| Budapest_1 | 383,484 | 347,691 – 420,899 | 19.1% |
+| Prague_2 | 365,844 | 332,630 – 402,144 | 19.0% |
+| Prague_3 | 329,156 | 299,256 – 362,595 | 19.2% |
+| Munich_1 | 288,925 | 263,406 – 317,989 | 18.8% |
+| Frankfurt_1 | 89,197 | 80,967 – 98,391 | 19.5% |
+
+The Round 4 forecast (run `final`) is within 1% of these totals for every warehouse.
 
 Interval widths are the average of daily (P90 − P10) / forecast, and the totals are sums of daily
 percentiles, so they overstate the width of a true total-period interval.
@@ -50,6 +52,6 @@ percentiles, so they overstate the width of a true total-period interval.
 !!! info "Kaggle late submission: pending"
     `f2f forecast submit` records the public and private MAPE in `forecast.final_run`. Both are
     empty today, so the dashboard shows *Pending*. The backtest estimate for the same ensemble is
-    4.76% MAPE on the confirm origins (5.91% on the tuning origins); the competition's private
+    4.63% MAPE on the confirm origins (5.47% on the tuning origins); the competition's private
     leaderboard winner scored 3.60% and the top eight 3.60–3.98%. Until the submission is scored,
-    treat 4.7–5.9% as a range of plausible outcomes, not a result.
+    treat 4.6–5.5% as a range of plausible outcomes, not a result.

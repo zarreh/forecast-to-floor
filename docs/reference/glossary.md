@@ -41,7 +41,7 @@ Direct multi-horizon
 
 Setup
 :   A named model configuration, identified as `round:setup` (for example
-    `r4_ensembles:ens_gbm_tft_mean`).
+    `r5_ensembles:r5_gbm_tft_both`).
 
 Scenario
 :   One sampled path of demand, produced by the residual error model.
