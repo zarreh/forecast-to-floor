@@ -54,13 +54,13 @@ Built on the [Rohlik Orders Forecasting Challenge](https://www.kaggle.com/compet
 </div>
 <div class="kpi accent" markdown>
 <span class="kpi-label">Stochastic vs deterministic plan</span>
-<span class="kpi-value">€16.8k</span>
-<span class="kpi-note">0.3% cheaper out of sample · 1,543 → 1,487 permanent workers</span>
+<span class="kpi-value">€21.3k</span>
+<span class="kpi-note">0.4% cheaper out of sample · 1,552 → 1,506 permanent workers</span>
 </div>
 <div class="kpi" markdown>
 <span class="kpi-label">When flexibility shrinks</span>
-<span class="kpi-value">0.5%</span>
-<span class="kpi-note">value of the stochastic plan with no overtime and half the temps (€30k)</span>
+<span class="kpi-value">€27k</span>
+<span class="kpi-note">value of the stochastic plan with no overtime and half the temps (0.4%)</span>
 </div>
 <div class="kpi" markdown>
 <span class="kpi-label">Floor Analyst</span>
@@ -170,7 +170,7 @@ numbers, and every result can be traced back to an experiment run in MLflow.
       The staffing model uses documented placeholders in `configs/optim.yaml`; the method is the
       point, the euro amounts are illustrative.
     - **The Kaggle test actuals are hidden.** The test period was never used for tuning or
-      selection. The 4.76% MAPE above is measured on backtest origins; the real score will come
+      selection. The 4.63% MAPE above is measured on backtest origins; the real score will come
       from a late submission that is still pending. For context, the competition's private
       leaderboard winner scored 3.60% MAPE and the top eight scored 3.60–3.98%.
     - **Backtests are not guarantees.** See [Limitations](limitations.md).

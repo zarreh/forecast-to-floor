@@ -61,10 +61,10 @@ NAIVE_WMAPE = 0.071  # same-weekday mean of the last four weeks, all 10 origins 
 
 # Documented results of scripts/vss_sensitivity.py (test period, 100 evaluation scenarios).
 FLEXIBILITY = [
-    ("Base case\n2 h overtime, full temp pool", 1543, 1487, 10),
-    ("1 h overtime\nper shift", 1544, 1512, 6),
-    ("1 h overtime,\nhalf the temp pool", 1546, 1531, 7),
-    ("No overtime,\nhalf the temp pool", 1560, 1599, 30),
+    ("Base case\n2 h overtime, full temp pool", 1552, 1506, 17),
+    ("1 h overtime\nper shift", 1555, 1522, 2),
+    ("1 h overtime,\nhalf the temp pool", 1555, 1542, 4),
+    ("No overtime,\nhalf the temp pool", 1565, 1603, 27),
 ]
 
 

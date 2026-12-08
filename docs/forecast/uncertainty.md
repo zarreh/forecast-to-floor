@@ -64,11 +64,11 @@ window the interval covers (Christmas 2022) and in one it misses (autumn 2022).
 
 | Held-out origin | 2022-03 | 2022-05 | 2022-09 | 2022-11 | 2023-05 | 2023-07 | 2023-09 | Mean |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Coverage (tuning, LOO) | 90% | 91% | **51%** | 83% | 95% | 95% | 82% | **84%** |
+| Coverage (tuning, LOO) | 88% | 92% | **63%** | 82% | 93% | 95% | 83% | **85%** |
 
 | Held-out origin | 2023-03 | 2023-11 | 2024-01 | Mean |
 | --- | ---: | ---: | ---: | ---: |
-| Coverage (confirm) | 91% | 87% | 92% | **90%** |
+| Coverage (confirm) | 92% | 87% | 91% | **90%** |
 
 Coverage is close to the nominal 80% on average and slightly conservative on the confirm origins.
 The exception is **September 2022**, when demand dropped well below the level every model

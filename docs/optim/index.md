@@ -46,11 +46,11 @@ flowchart TB
 
 | | Deterministic | Stochastic |
 | --- | ---: | ---: |
-| Permanent headcount (test period) | 1,543 | **1,487** |
-| Expected out-of-sample cost | €5.875M | **€5.858M** (−€16.8k, −0.3%) |
-| Roster cost | €5.462M | €5.257M |
-| Overtime cost | €0.367M | €0.529M |
-| Service level (share of hours covered) | 99.96% | 99.93% |
+| Permanent headcount (test period) | 1,552 | **1,506** |
+| Expected out-of-sample cost | €5.886M | **€5.865M** (−€21.3k, −0.4%) |
+| Roster cost | €5.491M | €5.325M |
+| Overtime cost | €0.352M | €0.483M |
+| Service level (share of hours covered) | 99.97% | 99.95% |
 
 The stochastic plan runs a leaner permanent roster and leans on overtime and temps when demand
 comes in high. The gain is small when recourse is cheap and plentiful, and it grows as recourse

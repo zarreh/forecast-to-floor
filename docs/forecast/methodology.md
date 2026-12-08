@@ -77,7 +77,7 @@ origin.
     weighs a 10% miss on a 1,500-order day (Frankfurt) the same as on a 10,000-order day
     (Prague_1) and explodes on small denominators. WMAPE weighs errors by volume, which is also
     what staffing cares about: hours follow orders, not percentages. On these data the two track
-    each other closely (the final ensemble: 4.71% WMAPE and 4.76% MAPE on the confirm origins),
+    each other closely (the final ensemble: 4.64% WMAPE and 4.63% MAPE on the confirm origins),
     so the choice does not change the ranking in practice.
 
 Headline numbers per setup:
@@ -95,8 +95,8 @@ Headline numbers per setup:
 | Same-weekday mean of the last four weeks, all 10 origins | 7.1% WMAPE (about 16% on holidays and pre-holiday days) |
 | Kaggle private leaderboard, winner | 3.60% MAPE |
 | Kaggle private leaderboard, top eight | 3.60–3.98% MAPE |
-| This project's final ensemble, confirm origins | 4.76% MAPE (4.71% WMAPE) |
-| This project's final ensemble, tuning origins | 5.91% MAPE (5.30% WMAPE) |
+| This project's final ensemble, confirm origins | 4.63% MAPE (4.64% WMAPE) |
+| This project's final ensemble, tuning origins | 5.47% MAPE (4.90% WMAPE) |
 
 The last two rows are backtest *estimates*. They are not comparable one-to-one with a
 leaderboard score: different periods, and the test window has its own mix of holidays. The

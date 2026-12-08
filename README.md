@@ -24,7 +24,7 @@ The project has three parts:
 | **Final model** | Ensemble giving a third each to tuned LightGBM, tuned XGBoost (both with a trend feature, two seeds each) and a Temporal Fusion Transformer (two variants) |
 | **Backtest WMAPE** | 4.90% on 7 tuning origins · **4.64% ± 0.57 on 3 held-back confirm origins** (bias −0.3%) |
 | **Beat** | Default LightGBM 4.73% ± 1.08 · TFT 6.07% · AutoARIMA 5.97% · Prophet 7.00% (confirm) |
-| **Staffing** | Two-stage stochastic MILP: 0.2–0.3% cheaper out of sample than planning on the point forecast; the gain grows as overtime and temp flexibility shrink |
+| **Staffing** | Two-stage stochastic MILP: 0.2–0.4% cheaper out of sample than planning on the point forecast; the gain is largest when overtime and temps are scarce |
 | **AI analyst** | 12 typed tools, scope guard, call limits, guarded read-only SQL, Postgres threads, AG-UI streaming |
 
 Full documentation: <https://docs-f2f.zarreh.ai/> (source in `docs/`; `make docs` serves it locally at

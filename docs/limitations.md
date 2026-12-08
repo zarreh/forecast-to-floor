@@ -27,12 +27,12 @@ description: "What this project does not do, where it is weak, and what comes ne
       and the competition's top scores (3.60–3.98% MAPE) are lower than this project's estimate of
       4.6–5.5%.
     - **Intervals cannot anticipate regime shifts.** The September 2022 slowdown was covered only
-      51% by the 80% interval ([Uncertainty](forecast/uncertainty.md#calibration)).
+      63% by the 80% interval ([Uncertainty](forecast/uncertainty.md#calibration)).
 
 !!! failure "Optimisation"
     - **Labour costs and productivity are synthetic.** Absolute euro amounts are illustrative;
       only relative effects are meaningful ([Formulation](optim/formulation.md#assumptions)).
-    - **The stochastic advantage is small** (0.2–0.3% out of sample) and not robust on actual
+    - **The stochastic advantage is small** (0.2–0.4% out of sample) and not robust on actual
       demand: it won once and lost twice. Its P90 cost and service level are not better than the
       deterministic plan's.
     - **A stylised workforce:** a single repeating weekly roster, no hiring lead time, absence,
@@ -70,6 +70,6 @@ description: "What this project does not do, where it is weak, and what comes ne
 ## What would change the conclusions
 
 If real labour data showed much cheaper overtime and temps than assumed, the stochastic plan would
-add nothing. If it showed scarcer flexibility, the value of planning for uncertainty would grow
-towards the 0.5% seen in the sensitivity study. The forecasting conclusions, in contrast, do not
+add nothing. If it showed scarcer flexibility, the value of planning for uncertainty would grow,
+as in the sensitivity study's tightest setting (€27k). The forecasting conclusions, in contrast, do not
 depend on any synthetic input: they come from the Kaggle data and the backtests.

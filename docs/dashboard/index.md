@@ -31,8 +31,8 @@ flowchart TB
 ![Overview page](../assets/screens/overview-light.png#only-light){ loading=lazy }
 ![Overview page](../assets/screens/overview-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
-**Overview.** The three steps of the project, headline KPIs (final model, 4.71% confirm WMAPE,
-pending Kaggle score, −€16.8k out-of-sample saving, 1,487 headcount), the best model of each
+**Overview.** The three steps of the project, headline KPIs (final model, 4.64% confirm WMAPE,
+pending Kaggle score, −€21.3k out-of-sample saving, 1,506 headcount), the best model of each
 family with its spread, and the methodology in short.
 </figcaption>
 </figure>

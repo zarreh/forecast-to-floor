@@ -86,7 +86,7 @@ Tool calls and results are verbatim (long results truncated); answers are verbat
     The family and the numbers are right (4.55% and 0.61 pp), but the parenthetical "(5.5%)" is
     unexplained, and the model did not call the tool for the *tuning* split, so "did that hold"
     was answered only from confirm. The ensemble shown is the best of the family on confirm
-    (4.55%), not the **selected** one (4.71%), whose choice was fixed on the tuning origins.
+    (4.55%), not the **selected** one (4.64%), whose choice was fixed on the tuning origins.
 
 === "Staffing question (fails)"
 
@@ -112,11 +112,11 @@ Tool calls and results are verbatim (long results truncated); answers are verbat
 
     ```json
     get_staffing_plan({"study": "test_period", "warehouse": "ALL"})
-    -> {"kind": "deterministic", "demand_set": "oos", "n_scenarios": 200, "total_cost": 5875091.0, ...}
-       {"kind": "stochastic",    "demand_set": "oos", "n_scenarios": 200, "total_cost": 5858260.0, ...}
+    -> {"kind": "deterministic", "demand_set": "oos", "n_scenarios": 200, "total_cost": 5885829.0, ...}
+       {"kind": "stochastic",    "demand_set": "oos", "n_scenarios": 200, "total_cost": 5864547.0, ...}
     ```
 
-    That is a €16.8k (0.3%) out-of-sample saving for the stochastic plan
+    That is a €21.3k (0.4%) out-of-sample saving for the stochastic plan
     ([Results](../optim/results.md)). A stronger model, or a retry limit that feeds the error back
     with the valid study names, would close this gap.
 

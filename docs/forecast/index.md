@@ -30,9 +30,12 @@ flowchart TB
 | Reference | Same-weekday naive (all 10 origins) | 7.1% | |
 | Round 1 | LightGBM, default | 5.88% ± 2.01 | 4.73% ± 1.08 |
 | Round 3 | LightGBM, Optuna-tuned | 5.50% ± 1.58 | 4.84% ± 1.03 |
-| Round 4 | **LightGBM-tuned + XGBoost-tuned + TFT, equal weights** | **5.30% ± 1.66** | **4.71% ± 0.34** |
+| Round 4 | LightGBM-tuned + XGBoost-tuned + TFT, equal weights | 5.30% ± 1.66 | 4.71% ± 0.34 |
+| Round 5 | **LightGBM + XGBoost with trend features (2 seeds each) + two TFTs, a third per family** | **4.90% ± 1.19** | **4.64% ± 0.57** |
 
-The ensemble's Kaggle-style MAPE is 4.76% on the confirm origins and 5.91% on the tuning origins.
+The final ensemble's Kaggle-style MAPE is 4.63% on the confirm origins and 5.47% on the tuning
+origins. Round 5 was chosen after the confirm results of Round 4 were known, so its confirm score is
+a sanity check rather than a clean holdout ([Round 5](experiments.md#round-5-targeted-fixes)).
 The real test score is still pending (a Kaggle late submission), so treat these as estimates.
 
 ## In this section
@@ -53,7 +56,7 @@ The real test score is still pending (a Kaggle late submission), so treat these 
 
 -   :material-chart-bar: **[Experiments & results](experiments.md)**
 
-    Four rounds with figures, lessons learned and the selection rule.
+    Five rounds with figures, lessons learned and the selection rules.
 
 -   :material-magnify: **[Explainability](explainability.md)**
 
