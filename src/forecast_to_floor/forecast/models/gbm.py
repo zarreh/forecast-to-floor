@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from forecast_to_floor.forecast.features.builder import FeatureBuilder
+from forecast_to_floor.forecast.features.builder import FeatureBuilder, FeatureFrame
 from forecast_to_floor.forecast.panel import ForecastContext
 
 LIGHTGBM_DEFAULTS: dict[str, Any] = {
@@ -65,6 +65,11 @@ class GBMForecaster:
         self.params = {**defaults, **params}
         self.model_: Any = None
         self.feature_names_: list[str] = []
+        # The last prediction rows and raw outputs, kept so they can be explained (TreeSHAP).
+        self.pred_: FeatureFrame | None = None
+        self.raw_: np.ndarray | None = None
+        self.young_model_: Any = None
+        self.young_rows_: np.ndarray | None = None
 
     def _make(self) -> Any:
         if self.engine == "lightgbm":
@@ -82,6 +87,7 @@ class GBMForecaster:
         model = self._make()
         model.fit(train.X, train.y, sample_weight=weight)
         raw = np.asarray(model.predict(pred.X), dtype=float)
+        self.young_model_, self.young_rows_ = None, None
         young = self._young_warehouses(ctx)
         if young and train.y is not None:
             rows = train.keys["warehouse"].isin(young).to_numpy()
@@ -90,9 +96,11 @@ class GBMForecaster:
                 young_model = self._make()
                 young_model.fit(train.X[rows], train.y[rows], sample_weight=weight[rows])
                 raw[targets] = np.asarray(young_model.predict(pred.X[targets]), dtype=float)
+                self.young_model_, self.young_rows_ = young_model, targets
         yhat = self.builder.inverse(raw, pred.level)
         self.model_ = model
         self.feature_names_ = list(train.X.columns)
+        self.pred_, self.raw_ = pred, raw
         return pred.keys[["warehouse", "date"]].assign(yhat=yhat)
 
     def _young_warehouses(self, ctx: ForecastContext) -> list[str]:
@@ -111,3 +119,26 @@ class GBMForecaster:
             scores = self.model_.get_booster().get_score(importance_type="total_gain")
             imp = pd.Series(scores).reindex(self.feature_names_).fillna(0.0)
         return (imp / imp.sum()).sort_values(ascending=False)
+
+    def shap_values(self) -> np.ndarray:
+        """Exact TreeSHAP values of the last prediction rows, in the model's target units.
+
+        Returns:
+            One column per feature (in ``pred_.X`` order) and the expected value last; each row
+            sums to the raw prediction. Rows predicted by the young-warehouse model use its values.
+        """
+        if self.pred_ is None:
+            raise RuntimeError("Call fit_predict before shap_values")
+        X = self.pred_.X
+        out = self._contributions(self.model_, X)
+        if self.young_model_ is not None and self.young_rows_ is not None:
+            out[self.young_rows_] = self._contributions(self.young_model_, X[self.young_rows_])
+        return out
+
+    def _contributions(self, model: Any, X: pd.DataFrame) -> np.ndarray:
+        if self.engine == "lightgbm":
+            return np.asarray(model.predict(X, pred_contrib=True), dtype=float)
+        import xgboost as xgb
+
+        matrix = xgb.DMatrix(X, enable_categorical=True)
+        return np.asarray(model.get_booster().predict(matrix, pred_contribs=True), dtype=float)

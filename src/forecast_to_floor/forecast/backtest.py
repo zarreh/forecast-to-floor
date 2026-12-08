@@ -198,13 +198,20 @@ def forecast_future(
     factory: ForecasterFactory, panel: Panel, targets: pd.DataFrame
 ) -> pd.DataFrame:
     """Forecast rows after the last observed date (the Kaggle test period)."""
+    return fit_future(factory, panel, targets)[1]
+
+
+def fit_future(
+    factory: ForecasterFactory, panel: Panel, targets: pd.DataFrame
+) -> tuple[Forecaster, pd.DataFrame]:
+    """Like :func:`forecast_future`, also returning the fitted model (to explain it)."""
     cutoff = panel.orders["date"].max()
     model = factory()
     ctx = panel.context(cutoff, targets[KEYS])
     pred = model.fit_predict(ctx)
     checked = _validate(pred, targets[KEYS].assign(y=np.nan), model.name).drop(columns="y")
     checked["horizon"] = (checked["date"] - cutoff).dt.days
-    return checked
+    return model, checked
 
 
 def _dates(values: Sequence[str | dt.date]) -> tuple[pd.Timestamp, ...]:

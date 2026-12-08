@@ -1,6 +1,6 @@
 ---
 title: "Forecasting API"
-description: "Metrics, panel and context, backtest runner, feature builder, models, ensembles, uncertainty and the final forecast."
+description: "Metrics, panel and context, backtest runner, feature builder, models, ensembles, uncertainty, explanations and the final forecast."
 ---
 
 # Forecasting API
@@ -37,6 +37,7 @@ description: "Metrics, panel and context, backtest runner, feature builder, mode
         - run_origin
         - run_backtest
         - forecast_future
+        - fit_future
 
 ## Feature builder
 
@@ -73,6 +74,19 @@ description: "Metrics, panel and context, backtest runner, feature builder, mode
 ## Uncertainty
 
 ::: forecast_to_floor.forecast.uncertainty
+
+## Explanations
+
+::: forecast_to_floor.forecast.explain
+    options:
+      members:
+        - feature_family
+        - log_mean
+        - to_orders
+        - MemberExplanation
+        - explain_member
+        - Explanation
+        - combine
 
 ## Final forecast
 
