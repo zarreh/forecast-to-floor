@@ -1,6 +1,10 @@
 .DEFAULT_GOAL := help
 .PHONY: help install lint format typecheck test check up down psql data db test-db test-slow eval docs docs-build figures cli-docs serve ui-install ui-dev ui-build ui-check
 
+# Local secrets (gitignored), e.g. OPENAI_API_KEY=sk-...; exported to every recipe.
+-include .env
+export
+
 PORT ?= 8090
 # The agent uses OpenAI when OPENAI_API_KEY is set, otherwise a local Ollama model.
 # Override with e.g. `make serve LLM_PROVIDER=ollama LLM_MODEL=qwen3:8b`.
