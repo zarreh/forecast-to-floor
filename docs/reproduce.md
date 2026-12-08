@@ -25,12 +25,19 @@ make check     # ruff, mypy --strict, unit tests (about 10 s)
 
 ```bash
 make up        # Postgres on :55433 and the MLflow UI on http://localhost:5050
-make data      # Kaggle API (needs ~/.kaggle/kaggle.json), or: make data DATA_FROM=<folder with the CSVs>
-make db        # Alembic migrations, then load raw and core (idempotent)
+make seed      # restore every result from the committed seed (data/seed): dashboard and agent work now
 make test-db   # optional: integration tests against the running Postgres
 ```
 
-Every file is verified against the checksums in `configs/data_manifest.yaml`.
+`make seed` is all a fresh clone needs to run the dashboard and the agent: the seed holds the
+curated data, every backtest, the final forecast with its SHAP explanation and the staffing plans.
+To rebuild from the raw files instead, which are also committed in `data/raw/`, and re-run the
+experiments below:
+
+```bash
+make data      # verify data/raw against configs/data_manifest.yaml (re-fetches from Kaggle if missing)
+make db        # Alembic migrations, then load raw and core (idempotent)
+```
 
 ## 3. Forecasting
 

@@ -9,7 +9,7 @@ repos:
       - id: check-yaml
         args: ["--unsafe"]
       - id: check-added-large-files
-        args: ["--maxkb=1024"]
+        args: ["--maxkb=8192"]  # room for data/seed/seed.sql.gz (6 MB)
   - repo: local
     hooks:
       - id: ruff-check

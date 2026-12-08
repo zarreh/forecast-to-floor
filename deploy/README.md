@@ -1,16 +1,14 @@
 # Deploying Forecast-to-Floor to the VPS
 
 The setup matches the other zarreh.ai demos: Docker Compose bound to localhost, nginx and certbot
-in front. Nothing is trained on the server; it serves a database seed exported from the dev
-machine.
+in front. Nothing is trained on the server; it serves the database seed committed in
+`data/seed/seed.sql.gz` (6 MB), so a `git clone` has everything.
 
-## 1. On the dev machine
+## 1. On the dev machine (only after new results)
 
 ```bash
-make up db                      # dev Postgres with the loaded data
-# ... run the experiments, final forecast and staffing studies (see the root README)
-deploy/seed.sh export           # -> artifacts/seed.sql.gz (a few MB)
-scp artifacts/seed.sql.gz vps:~/forecast-to-floor/
+deploy/seed.sh export           # dev db -> data/seed/seed.sql.gz
+git add data/seed && git commit -m "Refresh the seed" && git push
 ```
 
 ## 2. On the VPS (first time)
@@ -35,7 +33,7 @@ scp artifacts/seed.sql.gz vps:~/forecast-to-floor/
 
     ```bash
     deploy/deploy.sh
-    deploy/seed.sh import ~/forecast-to-floor/seed.sql.gz
+    deploy/seed.sh import
     curl -s localhost:8095/api/health
     ```
 

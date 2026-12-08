@@ -7,16 +7,16 @@ description: "A two-container Docker stack behind nginx, seeded from a database 
 
 The public demo (dashboard and analyst) runs on a VPS next to the other zarreh.ai demos: Docker
 Compose bound to localhost, nginx and certbot in front. **Nothing is trained on the server**: it
-serves a database seed exported from the development machine, so the production image contains no
+serves the database seed committed in the repository (`data/seed`), so the production image contains no
 training libraries.
 
 ```mermaid
 flowchart TB
     subgraph DEV["Development machine"]
         EXP["Experiments, final forecast,<br/>staffing studies"] --> DBD[("Postgres (dev)")]
-        DBD --> SEED["deploy/seed.sh export<br/>artifacts/seed.sql.gz"]
+        DBD --> SEED["deploy/seed.sh export<br/>data/seed/seed.sql.gz (committed)"]
     end
-    SEED -- scp --> VPS
+    SEED -- git --> VPS
     subgraph VPS["VPS"]
         NGINX["nginx + certbot<br/>f2f.zarreh.ai (TLS)"] --> APP
         subgraph STACK["docker-compose.prod.yml"]
@@ -64,11 +64,12 @@ thread id. Conversations idle for longer than the retention period are deleted h
 
 === "Dev machine"
 
+    Nothing to do for a first deployment: the seed is committed in `data/seed/seed.sql.gz`
+    (6 MB), next to the raw competition files in `data/raw/`. After new results:
+
     ```bash
-    make up db                      # dev Postgres with the loaded data
-    # ... run the experiments, final forecast and staffing studies
-    deploy/seed.sh export           # -> artifacts/seed.sql.gz (a few MB)
-    scp artifacts/seed.sql.gz vps:~/forecast-to-floor/
+    deploy/seed.sh export           # dev db -> data/seed/seed.sql.gz
+    git add data/seed && git commit && git push
     ```
 
 === "VPS"
@@ -77,7 +78,7 @@ thread id. Conversations idle for longer than the retention period are deleted h
     git clone https://github.com/zarreh/forecast-to-floor && cd forecast-to-floor
     # create deploy/prod.env (POSTGRES_PASSWORD, OPENAI_API_KEY, optional overrides)
     deploy/deploy.sh                                   # pull, build, start, migrate
-    deploy/seed.sh import ~/forecast-to-floor/seed.sql.gz
+    deploy/seed.sh import                              # data/seed/seed.sql.gz -> the prod database
     curl -s localhost:8095/api/health
     ```
 
@@ -94,8 +95,8 @@ DNS needs an `A` record `f2f.zarreh.ai → <VPS IP>`.
 
 ## Updates
 
-`deploy/deploy.sh` pulls, rebuilds, restarts and migrates. After new results, export a fresh seed
-and run `deploy/seed.sh import` again. Logs:
+`deploy/deploy.sh` pulls, rebuilds, restarts and migrates. After new results, commit a fresh seed,
+pull it on the VPS and run `deploy/seed.sh import` again. Logs:
 `docker compose -f docker-compose.prod.yml --env-file deploy/prod.env logs -f app`.
 
 ## Protecting a public endpoint

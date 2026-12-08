@@ -26,6 +26,7 @@ forecast-to-floor/
 ├── tests/                     # unit tests; Postgres tests are marked @pytest.mark.db
 ├── evals/                     # live agent evaluation (question bank)
 ├── frontend/                  # React + Vite dashboard
+├── data/                      # raw competition CSVs and the database seed (both committed)
 ├── deploy/                    # nginx, deploy and seed scripts (VPS)
 ├── docs/                      # this MkDocs site
 ├── scripts/                   # make_figures.py, vss_sensitivity.py
@@ -81,7 +82,8 @@ make ui-check   # frontend typecheck + lint + Vitest
 | --- | --- |
 | `make install` | `uv sync` and install git hooks |
 | `make up` / `make down` | Start or stop Postgres and MLflow (Docker Compose; volumes persist) |
-| `make data` | Fetch the competition data (`DATA_FROM=<dir>` to copy local CSVs) |
+| `make seed` | Restore the dev database from the committed seed (`data/seed`): all results, no training |
+| `make data` | Verify the committed raw data (re-fetch from Kaggle, or `DATA_FROM=<dir>`, if it's missing) |
 | `make db` | Run migrations and load `raw` and `core` |
 | `make serve` | Services, dashboard build, API and agent on <http://localhost:8090> |
 | `make ui-install`, `ui-dev`, `ui-build`, `ui-check` | Frontend workflow |

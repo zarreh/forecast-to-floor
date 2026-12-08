@@ -41,8 +41,8 @@ Requires [uv](https://docs.astral.sh/uv/), Docker and Python 3.12.
 make install   # deps + git hooks
 make check     # lint, type-check, unit tests
 make up        # Postgres on :55433, MLflow UI on http://localhost:5050
-make data      # Kaggle API (needs ~/.kaggle/kaggle.json), or: make data DATA_FROM=<dir with CSVs>
-make db        # Alembic migrations + load raw/core schemas
+make seed      # restore all results from the committed seed (data/seed): dashboard and agent work at once
+make data db   # or rebuild core from the committed raw CSVs (data/raw), then re-run the experiments
 make docs      # documentation site at http://localhost:8001 (self-contained: no CDN needed)
 make figures   # regenerate the documentation figures from the database (light + dark PNGs)
 ```
@@ -84,5 +84,6 @@ Settings come from environment variables with the `F2F_` prefix (see
 
 ## Licence and data
 
-Code: MIT. The competition data belongs to Rohlik Group and is downloaded through the Kaggle API
-under the competition rules. It is not redistributed in this repository.
+Code: MIT. The competition data belongs to Rohlik Group and Kaggle. The original files (1.4 MB)
+and a database seed derived from them are included in `data/` so the project runs from a fresh
+clone; they stay under the competition's terms, not the MIT licence. See [data/README.md](data/README.md).

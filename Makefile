@@ -48,8 +48,11 @@ down: ## Stop local services (volumes persist)
 psql: ## Open a psql shell on the app database
 	docker compose exec db psql -U f2f -d f2f
 
-data: ## Fetch raw competition data (Kaggle API; or DATA_FROM=<dir> to copy local CSVs)
+data: ## Verify the committed raw data (re-fetch from Kaggle, or DATA_FROM=<dir>, if it's missing)
 	uv run f2f data fetch $(if $(DATA_FROM),--from-dir $(DATA_FROM),)
+
+seed: ## Restore the dev database from the committed seed (everything, no training; make up first)
+	deploy/seed.sh load
 
 db: ## Migrate the database and load raw + core tables
 	uv run f2f db migrate

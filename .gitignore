@@ -15,9 +15,8 @@ build/
 .env
 kaggle.json
 
-# Data and artifacts (reproducible via make targets)
-data/raw/*
-!data/raw/.gitkeep
+# Data and artifacts. The competition CSVs (data/raw) and the database seed (data/seed) are
+# committed, so a fresh clone runs without Kaggle access or any training.
 data/interim/
 data/processed/
 mlruns/
