@@ -55,6 +55,35 @@ For that day the model attributes −734 orders to holidays and closures (`holid
 alone −871, partly offset by `shops_closed = yes` at +233), −489 to the calendar (first day of
 the month, early April) and −245 to Prague_1's own pattern.
 
+<figure class="fig" markdown>
+![SHAP waterfalls of two holidays](../assets/figures/shap-waterfall-light.png#only-light){ loading=lazy }
+![SHAP waterfalls of two holidays](../assets/figures/shap-waterfall-dark.png#only-dark){ loading=lazy }
+<figcaption markdown>
+**Figure 16.** Two holidays, opposite effects. On Easter Monday Prague_1's forecast sits 1,300
+orders below its recent level, mostly from the holiday group. On Liberation Day, a Wednesday with
+the shops closed, the model attributes +984 orders to holidays and closures in Brno_1. It learned
+that from history: Liberation Day ran 7–26% above its local median in every Czech warehouse in
+2021–2023, plausibly because shut shops send shoppers online, while public holidays on average run
+5% below ([holiday effects](../data/eda.md#holiday-and-event-effects)).
+</figcaption>
+</figure>
+
+Across the whole test period the families move the daily forecast by different amounts per
+warehouse. The recent pattern dominates in the two German warehouses, the youngest (opened
+2021 and 2022) and fastest-growing, where the recent weeks say more than a short history; in the
+Czech and Hungarian warehouses the calendar moves the daily forecast about as much.
+
+<figure class="fig" markdown>
+![SHAP feature families by warehouse](../assets/figures/shap-families-light.png#only-light){ loading=lazy }
+![SHAP feature families by warehouse](../assets/figures/shap-families-dark.png#only-dark){ loading=lazy }
+<figcaption markdown>
+**Figure 17.** How much each feature family moves each warehouse's daily forecast: the mean
+absolute daily SHAP effect over the test period as a share of the mean daily forecast. Munich_1's
+recent pattern moves its forecast by 7.8% of a day on average; user activity and the horizon
+barely move any.
+</figcaption>
+</figure>
+
 **How it is computed.**
 
 1. **Exact TreeSHAP per tree member.** LightGBM (`pred_contrib`) and XGBoost (`pred_contribs`)
@@ -94,6 +123,11 @@ The explanations live in `forecast.final_explanation` (one row per warehouse and
 `f2f forecast explain` refitted its four tree members on the same data with the same seeds; a
 refit reproduces the stored backtest predictions to the order (difference 0.0 at the
 2024-01-14 confirm origin), so the explanation is of the very models that made the forecast.
+
+SHAP and gain importance answer different questions. Gain says the history and calendar families
+carry most of the tuned LightGBM's splits; SHAP on the final ensemble agrees on the order but adds
+direction and size per day, so a holiday's effect shows up on the day it matters instead of being
+averaged away over ordinary days.
 
 !!! warning "Attribution, not causation"
     SHAP says how *the model* arrived at a number, not how the world works. "The model attributes

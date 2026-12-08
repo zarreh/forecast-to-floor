@@ -24,7 +24,7 @@ families and the TFT's share, in orders and adding up exactly to the forecast
 ![Final forecast for the Kaggle test period](../assets/figures/final-forecast-light.png#only-light){ loading=lazy }
 ![Final forecast for the Kaggle test period](../assets/figures/final-forecast-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
-**Figure 17.** Last 120 days of actual orders, the forecast and its 80% interval (P10–P90) per
+**Figure 19.** Last 120 days of actual orders, the forecast and its 80% interval (P10–P90) per
 warehouse. Amber lines are holidays; the shaded area is the test period.
 </figcaption>
 </figure>

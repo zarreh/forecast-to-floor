@@ -57,7 +57,7 @@ The error model was checked without ever scoring an origin on its own residuals:
 ![Prediction interval calibration](../assets/figures/interval-calibration-light.png#only-light){ loading=lazy }
 ![Prediction interval calibration](../assets/figures/interval-calibration-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
-**Figure 16.** Top: coverage of the nominal 80% interval for each origin. Bottom: Prague_1 in a
+**Figure 18.** Top: coverage of the nominal 80% interval for each origin. Bottom: Prague_1 in a
 window the interval covers (Christmas 2022) and in one it misses (autumn 2022).
 </figcaption>
 </figure>

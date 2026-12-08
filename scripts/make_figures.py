@@ -954,6 +954,89 @@ def feature_importance(th: Theme, d: Data) -> None:
     )  # fmt: skip
 
 
+# --------------------------------------------------------------------------- 11b. SHAP
+SHAP_DAYS = [("Prague_1", "2024-04-01"), ("Brno_1", "2024-05-08")]
+
+
+def _waterfall(ax: object, th: Theme, steps: list[dict[str, object]], title: str) -> None:
+    """Horizontal waterfall: totals from the axis floor in slate, steps red (up) or blue (down)."""
+    vals = [float(s["orders"]) for s in steps]  # type: ignore[arg-type]
+    n = len(vals)
+    running, points, bars = 0.0, [], []
+    for i, v in enumerate(vals):
+        if i in (0, n - 1):
+            running = v
+            bars.append((None, v, th.slate))
+            points.append(v)
+        else:
+            start, running = running, running + v
+            bars.append((min(start, running), abs(v), th.primary if v >= 0 else th.blue))
+            points += [start, running]
+    lo, hi = min(points), max(points)
+    floor = max(0.0, lo - (hi - lo) * 0.6)
+    style_ax(ax, th, grid="x")  # type: ignore[arg-type]
+    for i, (left, width, color) in enumerate(bars):
+        start = floor if left is None else left
+        span = width - floor if left is None else width
+        ax.barh(i, span, left=start, color=color, height=0.62)  # type: ignore[attr-defined]
+        text = f"{vals[i]:,.0f}" if left is None else f"{vals[i]:+,.0f}".replace("-", "\u2212")
+        gap = (hi - floor) * 0.012
+        ax.text(start + span + gap, i, text, va="center", fontsize=7.4, color=th.muted)  # type: ignore[attr-defined]
+    ax.set_yticks(range(n), [str(s["step"]) for s in steps], fontsize=7.8)  # type: ignore[attr-defined]
+    ax.invert_yaxis()  # type: ignore[attr-defined]
+    ax.set_xlim(floor, hi + (hi - floor) * 0.16)  # type: ignore[attr-defined]
+    thousands_axis(ax, "x")  # type: ignore[arg-type]
+    ax.set_title(title, pad=8, fontsize=8.8)  # type: ignore[attr-defined]
+
+
+@figure("shap-waterfall")
+def shap_waterfall(th: Theme, d: Data) -> None:
+    fig, axes = make_fig(4.3, ncols=2)
+    for ax, (wh, day) in zip(axes, SHAP_DAYS, strict=True):  # type: ignore[call-overload]
+        x = repo.forecast_explanation(d.engine, wh, day)
+        name = HOLIDAY_NAMES.get(str(x["holiday"]), str(x["holiday"]))
+        ts = pd.Timestamp(day)
+        _waterfall(ax, th, x["steps"], f"{wh}, {ts:%a} {ts.day} {ts:%b} ({name})")
+    fig.legend(
+        handles=[Patch(color=th.primary, label="Adds orders"), Patch(color=th.blue,
+                 label="Removes orders"), Patch(color=th.slate, label="Total")],
+        loc="upper right", ncol=3, fontsize=7.6, frameon=False, bbox_to_anchor=(0.99, 0.905),
+    )  # fmt: skip
+    finish(
+        fig, th, "shap-waterfall", "Why two holidays go opposite ways",
+        "SHAP split of the final forecast, in orders; the axis starts above zero",
+        "Source: forecast.final_explanation, forecast.final_contribution (final_v2)",
+        header_in=0.8,
+    )  # fmt: skip
+
+
+@figure("shap-families")
+def shap_families(th: Theme, d: Data) -> None:
+    shares = repo.explanation_overview(d.engine)
+    pv = shares.pivot(index="family", columns="warehouse", values="share_of_forecast")
+    pv = pv.loc[pv.mean(axis=1).sort_values(ascending=False).index, d.order_wh]
+    fig, ax = make_fig(3.9)
+    cmap = LinearSegmentedColormap.from_list("shap", [th.surface, th.primary])
+    vmax = float(pv.to_numpy().max())
+    ax.imshow(pv.to_numpy(), cmap=cmap, vmin=0, vmax=vmax, aspect="auto")
+    for i in range(pv.shape[0]):
+        for j in range(pv.shape[1]):
+            v = float(pv.iloc[i, j])
+            ax.text(j, i, f"{v * 100:.1f}%", ha="center", va="center", fontsize=7.6,
+                    color=th.ink if v < vmax * 0.6 else "#ffffff")  # fmt: skip
+    ax.set_xticks(range(pv.shape[1]), list(pv.columns), fontsize=7.8)
+    ax.set_yticks(range(pv.shape[0]), list(pv.index), fontsize=7.8)
+    ax.tick_params(length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    finish(
+        fig, th, "shap-families", "What moves each warehouse's daily forecast",
+        "Mean absolute daily SHAP effect of each feature family, as a share of the mean daily "
+        "forecast (test period)",
+        "Source: forecast.final_contribution, forecast.final_explanation (final_v2)",
+    )  # fmt: skip
+
+
 # --------------------------------------------------------------------------- 12. calibration
 def _bands_for(fit: pd.DataFrame, test: pd.DataFrame, n: int) -> pd.DataFrame:
     em = ErrorModel.fit(fit)

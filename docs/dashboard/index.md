@@ -148,6 +148,26 @@ features with their values (*Day off in the next 3 days = yes +757* on Good Frid
 context, so *"why is this day so high?"* works too. The method is on
 [Explainability](../forecast/explainability.md#why-this-forecast-shap).
 
+<figure class="screen" markdown>
+![Why this forecast? card](../assets/screens/forecast-why-light.png#only-light){ loading=lazy }
+![Why this forecast? card](../assets/screens/forecast-why-dark.png#only-dark){ loading=lazy }
+<figcaption markdown>
+**Why this forecast?** Good Friday in Prague_1: the recent pattern, the calendar and a day off in
+the next three days add orders, the Easter holiday group removes some, and the TFT blend adds 256.
+The axis starts above zero so steps of a few hundred orders stay visible.
+</figcaption>
+</figure>
+
+<figure class="screen" markdown>
+![The analyst explaining a forecast day](../assets/screens/chat-waterfall-light.png#only-light){ loading=lazy }
+![The analyst explaining a forecast day](../assets/screens/chat-waterfall-dark.png#only-dark){ loading=lazy }
+<figcaption markdown>
+**The same split in the chat.** *"Why is Prague_1's forecast so low on 2024-04-01?"*:
+`explain_forecast` returns the Easter Monday waterfall and the analyst answers in attribution
+language, naming the TFT blend as unexplained.
+</figcaption>
+</figure>
+
 ## Model Lab { #model-lab }
 
 <figure class="screen" markdown>

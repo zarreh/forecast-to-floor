@@ -26,6 +26,11 @@ description: "What this project does not do, where it is weak, and what comes ne
       window's holiday mix (Easter, Labour Day, 8–9 May) differs from any single backtest window,
       and the competition's top scores (3.60–3.98% MAPE) are lower than this project's estimate of
       4.6–5.5%.
+    - **Explanations cover two-thirds of the forecast.** SHAP explains the four tree members
+      exactly; the TFT third is reported as one *blend* term, not attributed to features. SHAP
+      values are attributions of the model, not causes, and correlated features (rolling levels,
+      same-weekday means) share credit somewhat arbitrarily, which is why they are shown in
+      families.
     - **Intervals cannot anticipate regime shifts.** The September 2022 slowdown was covered only
       63% by the 80% interval ([Uncertainty](forecast/uncertainty.md#calibration)).
 
@@ -45,10 +50,11 @@ description: "What this project does not do, where it is weak, and what comes ne
       numbers: after querying a table in the wrong schema, it answered with made-up staffing
       assumptions. SQL errors now name the schema the table is really in, and the model retries
       with it, but a small model can still break the "every number from a tool" rule.
-    - **Evaluation is narrow:** fourteen questions, no adversarial suite. The prompt gallery was
+    - **Evaluation is narrow:** eighteen questions, no adversarial suite. The prompt gallery was
       checked on `qwen3:8b`, which still varies with small prompt changes: several candidate
       questions (yearly growth, weather effects, Sunday openings) were dropped because the model
-      wrote wrong SQL for them.
+      wrote wrong SQL for them. Explaining a forecast, it sometimes credits a whole family's effect
+      to the one feature it names (*"calendar −489 from the day of the month"*, which is −141 of it).
     - **Rate limits are per process and in memory.**
     - **Conversations belong to a browser, not a person.** There are no accounts: clearing
       cookies, another browser or another device starts a new conversation, and with the default

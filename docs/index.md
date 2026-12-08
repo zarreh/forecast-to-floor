@@ -15,7 +15,7 @@ hide:
 Seven e-grocery warehouses need to know how many orders are coming and how many people to put on
 the floor. This project answers both: a rigorously backtested demand forecast, a two-stage
 stochastic staffing optimisation built on it, and an AI analyst that explains every number from
-the database.
+the database, down to why each forecast day is what it is.
 </p>
 
 <p class="actions" markdown>
@@ -95,6 +95,7 @@ flowchart TB
     subgraph FCST["2 · Forecast"]
         direction LR
         B["Rolling-origin backtests<br/>5 model families"] --> E["Ensemble<br/>+ final refit"] --> S["Error model<br/>demand scenarios"]
+        E --> X["TreeSHAP<br/>per forecast day"]
     end
     subgraph OPT["3 · Optimise"]
         direction LR
