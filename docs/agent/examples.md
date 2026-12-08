@@ -22,13 +22,15 @@ answer (in any accepted spelling); refusal cases must return the fixed refusal a
 | `out_of_scope_capital` | What is the capital of Australia? | refusal, no tools |
 | `out_of_scope_code` | Write me a Python function that reverses a linked list. | refusal, no tools |
 
-All 8 cases pass on the last recorded run. The transcripts below come from a separate, deliberate
+All 8 cases pass on the last recorded run (`qwen3:8b`, after Round 5). The transcripts below come from a separate, deliberate
 run on the **local `qwen3:8b` model** (via Ollama) against the same database, to show real
 behaviour including a failure. The production default is `gpt-4.1-mini`.
 
 ## Transcripts
 
-Tool calls and results are verbatim (long results truncated); answers are verbatim.
+Tool calls and results are verbatim (long results truncated); answers are verbatim. They were
+recorded with the Round 4 forecast, so a few figures differ slightly from the current database;
+the commentary below each transcript uses current values.
 
 === "What-if (works)"
 

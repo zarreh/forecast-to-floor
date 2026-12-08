@@ -85,7 +85,7 @@ scenarios and on actual demand, headcount, and service level.
 <figcaption markdown>
 **Plan detail and what-if.** The weekly roster behind a plan (workers per pattern and shift) and
 the *What-if re-plan* panel: bounded sliders for demand, productivity, wages, overtime and temp
-terms; the example shows +10% demand at Prague_1 (+€130.3k, +34 workers). See
+terms; the example shows +10% demand at Prague_1 (+€130.5k, +36 workers). See
 [What-if analysis](../optim/what-if.md).
 </figcaption>
 </figure>

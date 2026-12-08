@@ -51,10 +51,10 @@ deterministic plan for Prague_1 only (about a second) and returns, for the test 
 
 | | Baseline | Scenario (+10% demand) | Change |
 | --- | ---: | ---: | ---: |
-| Total cost | €1,300,564 | €1,430,902 | +€130,338 (+10.0%) |
-| Permanent headcount | 384 | 418 | +34 |
-| Required hours | 135,308 | 148,839 | +13,531 |
-| Overtime hours | 2,664 | 4,076 | +1,412 |
+| Total cost | €1,305,550 | €1,436,011 | +€130,461 (+10.0%) |
+| Permanent headcount | 384 | 420 | +36 |
+| Required hours | 135,817 | 149,398 | +13,581 |
+| Overtime hours | 3,046 | 3,955 | +909 |
 | Cost per order | €2.147 | €2.147 | 0 |
 
 Cost scales one-for-one with demand because the roster re-optimises, and overtime absorbs a small
