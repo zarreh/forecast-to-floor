@@ -96,6 +96,12 @@ export interface PlanEvaluation {
   service_level: number;
 }
 
+export interface Health {
+  status: string;
+  /** What the chat tells visitors: how long conversations are kept, and whether runs are traced. */
+  agent?: { retention_days: number; tracing: boolean };
+}
+
 export interface Overview {
   final_run: FinalRun | null;
   best_by_family: LeaderboardRow[];
@@ -261,7 +267,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export const get = <T>(path: string, params?: Params) => request<T>(buildUrl(path, params));
 
 export const api = {
-  health: () => get<{ status: string }>("/api/health"),
+  health: () => get<Health>("/api/health"),
   overview: () => get<Overview>("/api/overview"),
   warehouses: () => get<Warehouse[]>("/api/warehouses"),
   actuals: (p: { warehouse?: string; start?: string; end?: string } = {}) => get<ActualRow[]>("/api/actuals", p),

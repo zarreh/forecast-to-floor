@@ -12,11 +12,13 @@ import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CornerDownRightIcon, EyeIco
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { useHealth } from "@/lib/queries";
 import { useRouter } from "@/lib/router";
 import { cn } from "@/lib/utils";
 
 import { followUps } from "./followUps";
 import { MarkdownText } from "./MarkdownText";
+import { privacyNote } from "./privacy";
 import { contextSummary } from "./pageContext";
 import { PromptButton } from "./PromptButton";
 import { PROMPTS, promptsFor } from "./prompts";
@@ -250,6 +252,11 @@ function ComposerShell({ running, input }: { running: boolean; input: RefObject<
   );
 }
 
+function PrivacyNote() {
+  const health = useHealth();
+  return <p className="text-muted-foreground px-1 text-center text-[11px] leading-4">{privacyNote(health.data?.agent)}</p>;
+}
+
 export function Thread() {
   return (
     <ThreadPrimitive.Root className="flex h-full min-h-0 flex-1 flex-col">
@@ -273,9 +280,7 @@ export function Thread() {
             <ArrowDownIcon className="size-4" />
           </ThreadPrimitive.ScrollToBottom>
           <Composer />
-          <p className="text-muted-foreground px-1 text-center text-[11px] leading-4">
-            Answers come from tool calls on the project database; staffing costs use synthetic assumptions.
-          </p>
+          <PrivacyNote />
         </ThreadPrimitive.ViewportFooter>
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>

@@ -7,6 +7,7 @@ export const FORECAST_ORIGIN = "2024-03-15";
 export const STUDY = "test_period";
 
 export const useOverview = () => useApi("overview", api.overview);
+export const useHealth = () => useApi("health", api.health);
 export const useWarehouses = () => useApi("warehouses", api.warehouses);
 export const useOrigins = () => useApi("origins", api.origins);
 
