@@ -1,0 +1,217 @@
+# Generated from r5_preholiday.yaml (tuned references + one young-group half, two seeds).
+round: r5_young_ablation
+description: 'Round 5b ablation: warehouse age and quarterly trend on their own (two seeds each).'
+split: tuning
+setups:
+- features:
+    groups:
+    - calendar
+    - holiday
+    - history
+    - yoy
+    - user_activity
+    - static
+    - young_age
+    level_window: 14
+    origin_stride: 5
+    recency_halflife_days: 730
+    target: log_ratio
+  name: lgbm_age_only_s42
+  params:
+    alpha: 0.06382122880735847
+    colsample_bytree: 0.3243582186713498
+    learning_rate: 0.07467861586770545
+    min_child_samples: 34
+    n_estimators: 1700
+    num_leaves: 21
+    objective: huber
+    reg_lambda: 2.558439676830254
+    subsample: 0.5212399326178715
+    weight_by_level: true
+    random_state: 42
+  type: lightgbm
+- features:
+    groups:
+    - calendar
+    - holiday
+    - history
+    - yoy
+    - user_activity
+    - static
+    - young_age
+    level_window: 14
+    origin_stride: 5
+    recency_halflife_days: 730
+    target: log_ratio
+  name: lgbm_age_only_s1
+  params:
+    alpha: 0.06382122880735847
+    colsample_bytree: 0.3243582186713498
+    learning_rate: 0.07467861586770545
+    min_child_samples: 34
+    n_estimators: 1700
+    num_leaves: 21
+    objective: huber
+    reg_lambda: 2.558439676830254
+    subsample: 0.5212399326178715
+    weight_by_level: true
+    random_state: 1
+  type: lightgbm
+- features:
+    groups:
+    - calendar
+    - holiday
+    - history
+    - yoy
+    - user_activity
+    - static
+    - trend
+    level_window: 14
+    origin_stride: 5
+    recency_halflife_days: 730
+    target: log_ratio
+  name: lgbm_trend_only_s42
+  params:
+    alpha: 0.06382122880735847
+    colsample_bytree: 0.3243582186713498
+    learning_rate: 0.07467861586770545
+    min_child_samples: 34
+    n_estimators: 1700
+    num_leaves: 21
+    objective: huber
+    reg_lambda: 2.558439676830254
+    subsample: 0.5212399326178715
+    weight_by_level: true
+    random_state: 42
+  type: lightgbm
+- features:
+    groups:
+    - calendar
+    - holiday
+    - history
+    - yoy
+    - user_activity
+    - static
+    - trend
+    level_window: 14
+    origin_stride: 5
+    recency_halflife_days: 730
+    target: log_ratio
+  name: lgbm_trend_only_s1
+  params:
+    alpha: 0.06382122880735847
+    colsample_bytree: 0.3243582186713498
+    learning_rate: 0.07467861586770545
+    min_child_samples: 34
+    n_estimators: 1700
+    num_leaves: 21
+    objective: huber
+    reg_lambda: 2.558439676830254
+    subsample: 0.5212399326178715
+    weight_by_level: true
+    random_state: 1
+  type: lightgbm
+- features:
+    groups:
+    - calendar
+    - holiday
+    - history
+    - yoy
+    - user_activity
+    - static
+    - young_age
+    level_window: 14
+    origin_stride: 10
+    target: log_ratio
+  name: xgb_age_only_s42
+  params:
+    colsample_bytree: 0.9284917497903249
+    learning_rate: 0.0553181474859379
+    max_depth: 5
+    min_child_weight: 135.63138762627048
+    n_estimators: 3000
+    objective: reg:squarederror
+    reg_alpha: 0.890410613813928
+    reg_lambda: 4.341245759027455
+    subsample: 0.921403793445098
+    weight_by_level: false
+    random_state: 42
+  type: xgboost
+- features:
+    groups:
+    - calendar
+    - holiday
+    - history
+    - yoy
+    - user_activity
+    - static
+    - young_age
+    level_window: 14
+    origin_stride: 10
+    target: log_ratio
+  name: xgb_age_only_s1
+  params:
+    colsample_bytree: 0.9284917497903249
+    learning_rate: 0.0553181474859379
+    max_depth: 5
+    min_child_weight: 135.63138762627048
+    n_estimators: 3000
+    objective: reg:squarederror
+    reg_alpha: 0.890410613813928
+    reg_lambda: 4.341245759027455
+    subsample: 0.921403793445098
+    weight_by_level: false
+    random_state: 1
+  type: xgboost
+- features:
+    groups:
+    - calendar
+    - holiday
+    - history
+    - yoy
+    - user_activity
+    - static
+    - trend
+    level_window: 14
+    origin_stride: 10
+    target: log_ratio
+  name: xgb_trend_only_s42
+  params:
+    colsample_bytree: 0.9284917497903249
+    learning_rate: 0.0553181474859379
+    max_depth: 5
+    min_child_weight: 135.63138762627048
+    n_estimators: 3000
+    objective: reg:squarederror
+    reg_alpha: 0.890410613813928
+    reg_lambda: 4.341245759027455
+    subsample: 0.921403793445098
+    weight_by_level: false
+    random_state: 42
+  type: xgboost
+- features:
+    groups:
+    - calendar
+    - holiday
+    - history
+    - yoy
+    - user_activity
+    - static
+    - trend
+    level_window: 14
+    origin_stride: 10
+    target: log_ratio
+  name: xgb_trend_only_s1
+  params:
+    colsample_bytree: 0.9284917497903249
+    learning_rate: 0.0553181474859379
+    max_depth: 5
+    min_child_weight: 135.63138762627048
+    n_estimators: 3000
+    objective: reg:squarederror
+    reg_alpha: 0.890410613813928
+    reg_lambda: 4.341245759027455
+    subsample: 0.921403793445098
+    weight_by_level: false
+    random_state: 1
+  type: xgboost

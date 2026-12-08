@@ -36,7 +36,9 @@ def test_calendar_distance_features() -> None:
     assert np.isnan(f.loc["2024-03-29", "days_from_xmas_eve"])
 
 
-@pytest.mark.parametrize("extra", [(), ("holiday_ahead", "young")], ids=["default", "round5"])
+@pytest.mark.parametrize(
+    "extra", [(), ("holiday_ahead", "holiday_event", "young")], ids=["default", "round5"]
+)
 def test_training_rows_only_use_data_up_to_their_own_origin(
     panel: Panel, extra: tuple[str, ...]
 ) -> None:
@@ -125,7 +127,7 @@ def test_holiday_ahead_labels_runs_and_aligns_last_year() -> None:
 
 def test_event_ly_ratio_never_reads_after_the_origin(panel: Panel) -> None:
     """Last year's aligned day must be known at the row's origin, or the feature is NaN."""
-    cfg = FeatureConfig(horizon_days=61, groups=(*ALL_GROUPS, "holiday_ahead"))
+    cfg = FeatureConfig(horizon_days=61, groups=(*ALL_GROUPS, "holiday_event"))
     _, pred = FeatureBuilder(cfg).build(_ctx(panel, "2023-11-30", days=40))
     xmas = pred.keys["date"] == pd.Timestamp("2023-12-24")
     value = pred.X.loc[xmas, "event_ly_ratio"].iloc[0]

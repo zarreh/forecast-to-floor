@@ -57,3 +57,25 @@ def test_gbm_level_weighting_and_importance(panel: Panel) -> None:
 )
 def test_per_series_models_produce_valid_forecasts(panel: Panel, spec: ModelSpec) -> None:
     assert _score(spec, panel) < 0.5
+
+
+def test_gbm_separate_young_model(panel: Panel) -> None:
+    from forecast_to_floor.forecast.models.gbm import GBMForecaster
+
+    spec = ModelSpec(
+        type="lightgbm",
+        params={**SMALL_GBM, "separate_young_days": 200},
+        features=FEATURES,
+    )
+    model = build_factory(spec)()
+    assert isinstance(model, GBMForecaster)
+    cutoff = pd.Timestamp("2023-12-03")
+    assert model._young_warehouses(panel.context(cutoff, _targets(cutoff))) == ["Young_1"]
+    out = model.fit_predict(panel.context(cutoff, _targets(cutoff)))
+    assert out["yhat"].notna().all() and set(out["warehouse"]) == {"Old_1", "Young_1"}
+    assert "separate_young_days" not in model.params
+
+
+def _targets(cutoff: pd.Timestamp) -> pd.DataFrame:
+    dates = pd.date_range(cutoff + pd.Timedelta(days=1), periods=14)
+    return pd.concat([pd.DataFrame({"warehouse": w, "date": dates}) for w in ["Old_1", "Young_1"]])

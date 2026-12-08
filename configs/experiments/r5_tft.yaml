@@ -1,0 +1,14 @@
+round: r5_tft
+description: >
+  Round 5c: Temporal Fusion Transformer variants, run with the GPU to itself. tft_ahead keeps
+  the Round 1 settings and adds the upcoming-day-off regressors (holiday group one-hots, shop
+  closure, days ahead, run length); tft_long also looks back one year (364 days instead of 182).
+  Time-boxed: a variant that cannot finish is reported as such.
+split: tuning
+setups:
+  - name: tft_ahead
+    type: tft
+    params: {holiday_ahead: true}
+  - name: tft_long_ahead
+    type: tft
+    params: {holiday_ahead: true, input_size: 364}

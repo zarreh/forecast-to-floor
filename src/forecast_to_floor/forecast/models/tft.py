@@ -38,8 +38,17 @@ TFT_DEFAULTS: dict[str, Any] = {
     "scaler_type": "robust",
     "random_seed": 42,
     "use_user_activity": True,
+    # Round 5: also feed the upcoming-day-off descriptors (off by default for reproducibility).
+    "holiday_ahead": False,
 }
 FUTR_COLUMNS = [*EXOG_COLUMNS, "dow_sin", "dow_cos", "year_sin1", "year_cos1"]
+AHEAD_GROUPS = ("christmas_eve", "easter", "new_year", "whitsun", "ascension", "national")
+AHEAD_COLUMNS = [
+    "days_to_next_off_scaled",
+    "next_off_closed",
+    "off_run_ahead",
+    *[f"next_off_{g}" for g in AHEAD_GROUPS],
+]
 
 
 class TFTForecaster:
@@ -47,12 +56,18 @@ class TFTForecaster:
         self.name: str = spec.label
         self.params = {**TFT_DEFAULTS, **spec.params}
 
+    @property
+    def futr_columns(self) -> list[str]:
+        return [*FUTR_COLUMNS, *(AHEAD_COLUMNS if self.params["holiday_ahead"] else [])]
+
     def _frames(self, ctx: ForecastContext) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
         h = self.params["h"]
         series = daily_series(ctx)
         exog = known_ahead_exog(ctx.calendar)
         exog["dow_sin"] = np.sin(2 * np.pi * exog["dow"] / 7)
         exog["dow_cos"] = np.cos(2 * np.pi * exog["dow"] / 7)
+        if self.params["holiday_ahead"]:
+            exog = exog.merge(_ahead_exog(ctx.calendar), on=["warehouse", "date"], how="left")
         train = series.merge(exog, on=["warehouse", "date"], how="left")
         hist_cols: list[str] = []
         if self.params["use_user_activity"]:
@@ -67,8 +82,9 @@ class TFTForecaster:
             exog["date"].isin(future_dates) & exog["warehouse"].isin(train["warehouse"].unique())
         ]
         rename = {"warehouse": "unique_id", "date": "ds"}
-        train = train.rename(columns=rename)[["unique_id", "ds", "y", *FUTR_COLUMNS, *hist_cols]]
-        futr = futr.rename(columns=rename)[["unique_id", "ds", *FUTR_COLUMNS]]
+        cols = self.futr_columns
+        train = train.rename(columns=rename)[["unique_id", "ds", "y", *cols, *hist_cols]]
+        futr = futr.rename(columns=rename)[["unique_id", "ds", *cols]]
         return train, futr, hist_cols
 
     def fit_predict(self, ctx: ForecastContext) -> pd.DataFrame:
@@ -95,7 +111,7 @@ class TFTForecaster:
             windows_batch_size=p["windows_batch_size"],
             scaler_type=p["scaler_type"],
             random_seed=p["random_seed"],
-            futr_exog_list=FUTR_COLUMNS,
+            futr_exog_list=self.futr_columns,
             hist_exog_list=hist_cols,
             start_padding_enabled=True,
             enable_progress_bar=False,
@@ -114,3 +130,22 @@ class TFTForecaster:
             }
         )
         return pick_targets(dense, ctx.targets)
+
+
+def _ahead_exog(calendar: pd.DataFrame) -> pd.DataFrame:
+    """Upcoming-day-off regressors in a form a neural network digests (scaled, one-hot)."""
+    from forecast_to_floor.forecast.features.calendar import (
+        NEAR_DAYS_CAP,
+        calendar_features,
+        holiday_ahead_features,
+    )
+
+    ahead = holiday_ahead_features(calendar)
+    near = calendar_features(calendar)[["warehouse", "date", "days_to_next_off"]]
+    out = ahead[["warehouse", "date", "next_off_closed"]].merge(near, on=["warehouse", "date"])
+    out["days_to_next_off_scaled"] = out.pop("days_to_next_off") / NEAR_DAYS_CAP
+    out["off_run_ahead"] = ahead["off_run_ahead"].to_numpy() / 4.0
+    group = ahead["next_off_group"].astype(str).to_numpy()
+    for g in AHEAD_GROUPS:
+        out[f"next_off_{g}"] = (group == g).astype(float)
+    return out

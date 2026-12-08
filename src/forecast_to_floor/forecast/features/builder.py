@@ -31,10 +31,21 @@ from forecast_to_floor.forecast.features.calendar import (
 from forecast_to_floor.forecast.panel import ForecastContext
 
 FeatureGroup = Literal[
-    "calendar", "holiday", "history", "yoy", "user_activity", "static", "holiday_ahead", "young"
+    "calendar",
+    "holiday",
+    "history",
+    "yoy",
+    "user_activity",
+    "static",
+    "holiday_ahead",
+    "holiday_event",
+    "young",
+    "young_age",
+    "trend",
 ]
-# The default set. ``holiday_ahead`` and ``young`` (Round 5) are opt-in so that earlier rounds'
-# stored specs keep producing exactly the same features.
+# The default set. The Round 5 groups (holiday_ahead, holiday_event, young, young_age, trend)
+# are opt-in so
+# that earlier rounds' stored specs keep producing exactly the same features.
 ALL_GROUPS: tuple[FeatureGroup, ...] = (
     "calendar",
     "holiday",
@@ -85,9 +96,12 @@ GROUP_COLUMNS: dict[str, list[str]] = {
         "next_off_closed",
         "days_to_next_closed",
         "off_run_ahead",
-        "event_ly_ratio",
     ],
+    "holiday_event": ["event_ly_ratio"],
     "young": ["wh_age_days", "trend91"],
+    # The two halves of ``young``, for ablation.
+    "young_age": ["wh_age_days"],
+    "trend": ["trend91"],
 }
 CATEGORICAL = ("warehouse", "country", "holiday_group", "next_off_group")
 DISRUPTION_FLAGS = ["shutdown", "mini_shutdown", "blackout", "frankfurt_shutdown"]
@@ -267,13 +281,16 @@ class FeatureBuilder:
                 s.ua2_per_order_91, io, j
             )
 
-        if "young" in groups:
+        if groups & {"young", "young_age"}:
             feats["wh_age_days"] = (io - s.first_obs[j]).astype(float)
+        if groups & {"young", "trend"}:
             feats["trend91"] = s.at(s.lvl91, io, j) / s.at(s.lvl91, io - 91, j)
-        if "holiday_ahead" in groups:
+        if groups & {"holiday_ahead", "holiday_event"}:
             ahead = s.ahead_feats.reindex(pd.MultiIndex.from_arrays([warehouse, date]))
+        if "holiday_ahead" in groups:
             for c in ("next_off_closed", "days_to_next_closed", "off_run_ahead"):
                 feats[c] = ahead[c].to_numpy(dtype=float)
+        if "holiday_event" in groups:
             feats["event_ly_ratio"] = self._event_ly_ratio(s, ahead, io, j)
 
         X = pd.DataFrame(feats)

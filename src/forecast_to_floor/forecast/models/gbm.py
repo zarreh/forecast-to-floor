@@ -40,7 +40,7 @@ XGBOOST_DEFAULTS: dict[str, Any] = {
     "random_state": 42,
 }
 # Options consumed by the forecaster itself rather than passed to the library.
-OWN_OPTIONS = ("weight_by_level",)
+OWN_OPTIONS = ("weight_by_level", "separate_young_days")
 
 
 class GBMForecaster:
@@ -48,6 +48,9 @@ class GBMForecaster:
 
     ``weight_by_level`` multiplies sample weights by the origin level. With a ratio target and an
     L1 objective this minimises Σ|ŷ - y| in orders, i.e. WMAPE.
+
+    ``separate_young_days`` (Round 5): warehouses with less history than this at the cutoff get
+    their own model, trained on the young warehouses' rows only; the rest use the global model.
     """
 
     def __init__(self, spec: Any) -> None:
@@ -56,6 +59,8 @@ class GBMForecaster:
         self.builder = FeatureBuilder(spec.features)
         params = dict(spec.params)
         self.weight_by_level = bool(params.pop("weight_by_level", False))
+        young = params.pop("separate_young_days", None)
+        self.separate_young_days: int | None = int(young) if young is not None else None
         defaults = LIGHTGBM_DEFAULTS if self.engine == "lightgbm" else XGBOOST_DEFAULTS
         self.params = {**defaults, **params}
         self.model_: Any = None
@@ -76,10 +81,26 @@ class GBMForecaster:
         weight = train.weight * (train.level if self.weight_by_level else 1.0)
         model = self._make()
         model.fit(train.X, train.y, sample_weight=weight)
-        yhat = self.builder.inverse(np.asarray(model.predict(pred.X), dtype=float), pred.level)
+        raw = np.asarray(model.predict(pred.X), dtype=float)
+        young = self._young_warehouses(ctx)
+        if young and train.y is not None:
+            rows = train.keys["warehouse"].isin(young).to_numpy()
+            targets = pred.keys["warehouse"].isin(young).to_numpy()
+            if rows.any() and targets.any():
+                young_model = self._make()
+                young_model.fit(train.X[rows], train.y[rows], sample_weight=weight[rows])
+                raw[targets] = np.asarray(young_model.predict(pred.X[targets]), dtype=float)
+        yhat = self.builder.inverse(raw, pred.level)
         self.model_ = model
         self.feature_names_ = list(train.X.columns)
         return pred.keys[["warehouse", "date"]].assign(yhat=yhat)
+
+    def _young_warehouses(self, ctx: ForecastContext) -> list[str]:
+        if self.separate_young_days is None:
+            return []
+        first = ctx.history.groupby("warehouse")["date"].min()
+        age = (ctx.cutoff - first).dt.days
+        return sorted(age[age < self.separate_young_days].index)
 
     def feature_importance(self) -> pd.Series:
         """Gain-based importance of the last fitted model, normalised to sum to 1."""
