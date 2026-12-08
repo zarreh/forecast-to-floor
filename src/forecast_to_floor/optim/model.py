@@ -33,6 +33,8 @@ from forecast_to_floor.optim.params import DAYS, OpsParams
 
 @dataclass
 class PlanResult:
+    """A solved plan: roster, daily recourse, expected costs and solver status."""
+
     roster: pd.DataFrame  # warehouse, pattern, shift, workers
     daily: (
         pd.DataFrame

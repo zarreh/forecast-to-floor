@@ -21,6 +21,17 @@ DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 @dataclass(frozen=True)
 class OpsParams:
+    """Synthetic operations parameters for the staffing model.
+
+    Attributes:
+        warehouses: Per-warehouse minutes per order, wage, headcount and temp caps.
+        shifts: Shift names, start hours and workload shares.
+        patterns: The 21 weekly roster patterns (5 of 7 days).
+        pools: Warehouses that share a temp-agency pool.
+        pool_caps: Temp hours per pool and shift.
+        costs: Premiums, penalty, overtime limit and shift length.
+    """
+
     warehouses: pd.DataFrame  # warehouse, country, minutes_per_order, hourly_wage, caps...
     shifts: pd.DataFrame  # shift, start_hour, share
     patterns: pd.DataFrame  # pattern, mon..sun (1 = works)
@@ -29,6 +40,7 @@ class OpsParams:
     costs: dict[str, float]
 
     def wh(self, warehouse: str) -> pd.Series:
+        """Parameter row of one warehouse."""
         row = self.warehouses.set_index("warehouse").loc[warehouse]
         if not isinstance(row, pd.Series):
             raise KeyError(f"Duplicate warehouse {warehouse}")
@@ -36,11 +48,17 @@ class OpsParams:
 
 
 def load_config(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
+    """Read ``configs/optim.yaml``."""
     cfg: dict[str, Any] = yaml.safe_load(path.read_text())
     return cfg
 
 
 def roster_patterns(working_days: int) -> pd.DataFrame:
+    """Every way to work ``working_days`` of 7 days.
+
+    Returns:
+        One row per pattern (for example ``off_sasu``) with a 0/1 column per weekday.
+    """
     rows = []
     for on in itertools.combinations(range(7), working_days):
         off = "".join(DAYS[d][:2] for d in range(7) if d not in on)

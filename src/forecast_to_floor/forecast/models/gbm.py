@@ -71,6 +71,7 @@ class GBMForecaster:
         return xgb.XGBRegressor(**self.params)
 
     def fit_predict(self, ctx: ForecastContext) -> pd.DataFrame:
+        """Fit one global model on sub-origin rows and predict all targets."""
         train, pred = self.builder.build(ctx)
         weight = train.weight * (train.level if self.weight_by_level else 1.0)
         model = self._make()

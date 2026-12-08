@@ -23,6 +23,16 @@ import pandas as pd
 
 @dataclass(frozen=True)
 class ErrorModel:
+    """Residual-based error model: a common level error, a warehouse-specific level error
+    and daily noise pooled by horizon week.
+
+    Attributes:
+        common_mean: Mean of the market-wide level error (log scale).
+        common_sd: Its standard deviation across origins.
+        specific_sd: Standard deviation of the warehouse-specific level error.
+        noise: Horizon week to the pool of daily log deviations.
+    """
+
     common_mean: float
     common_sd: float
     specific_sd: float

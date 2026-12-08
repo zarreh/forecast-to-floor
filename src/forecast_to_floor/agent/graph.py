@@ -54,6 +54,7 @@ def _tool_failure_message(error: Exception, request: Any) -> str:
 
 
 def make_model(temperature: float = 0.0) -> BaseChatModel:
+    """Chat model from ``F2F_LLM_PROVIDER`` / ``F2F_LLM_MODEL`` (OpenAI or Ollama)."""
     s = get_settings()
     kwargs: dict[str, Any] = {"temperature": temperature}
     if s.llm_provider == "ollama":
@@ -94,6 +95,7 @@ class ScopeGuard(AgentMiddleware):
 
     @hook_config(can_jump_to=["end"])
     def before_agent(self, state: AgentState, runtime: Runtime) -> dict[str, Any] | None:
+        """Return the fixed refusal and end the run when the question is off-topic."""
         question = self._last_question(state)
         if question is None or self._verdict(question):
             return None
@@ -106,6 +108,14 @@ def build_agent(
     model: BaseChatModel | None = None,
     scope_guard: bool = True,
 ) -> Any:
+    """Assemble the Floor Analyst: model, 12 tools, guardrail middleware, checkpointer.
+
+    Args:
+        engine: Database the tools read from.
+        checkpointer: Thread store (Postgres in the app, none in tests).
+        model: Chat model; defaults to :func:`make_model`.
+        scope_guard: Add the off-topic classifier in front of the agent.
+    """
     s = get_settings()
     llm = model or make_model()
     middleware: list[Any] = [

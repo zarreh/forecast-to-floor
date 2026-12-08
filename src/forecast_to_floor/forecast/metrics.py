@@ -15,18 +15,29 @@ DEFAULT_BREAKDOWNS: tuple[str, ...] = ("warehouse", "horizon_week", "dow", "day_
 
 
 def wmape(y: pd.Series, yhat: pd.Series) -> float:
+    """Weighted MAPE, ``Σ|ŷ - y| / Σy``: errors weighted by volume (the main metric)."""
     return float(np.abs(yhat - y).sum() / y.sum())
 
 
 def bias(y: pd.Series, yhat: pd.Series) -> float:
+    """Signed error ``Σ(ŷ - y) / Σy``; positive means the forecast is too high."""
     return float((yhat - y).sum() / y.sum())
 
 
 def mape(y: pd.Series, yhat: pd.Series) -> float:
+    """Mean absolute percentage error, ``mean(|ŷ - y| / y)`` (the Kaggle metric)."""
     return float((np.abs(yhat - y) / y).mean())
 
 
 def score(frame: pd.DataFrame) -> dict[str, float]:
+    """WMAPE, bias, MAPE and row count of one prediction frame.
+
+    Args:
+        frame: Rows with columns ``y`` (actual) and ``yhat`` (forecast).
+
+    Returns:
+        ``{"wmape", "bias", "mape", "n"}``.
+    """
     y, yhat = frame["y"], frame["yhat"]
     return {
         "wmape": wmape(y, yhat),

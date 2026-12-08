@@ -22,12 +22,14 @@ class Panel:
 
     @classmethod
     def from_db(cls, engine: Engine) -> Panel:
+        """Load every observed order and the full calendar from ``core``."""
         orders = pd.read_sql("SELECT * FROM core.daily_orders", engine, parse_dates=["date"])
         calendar = pd.read_sql("SELECT * FROM core.calendar", engine, parse_dates=["date"])
         return cls.from_frames(orders, calendar)
 
     @classmethod
     def from_frames(cls, orders: pd.DataFrame, calendar: pd.DataFrame) -> Panel:
+        """Build a panel from in-memory frames (sorted by warehouse and date)."""
         orders = orders.assign(date=pd.to_datetime(orders["date"]))
         calendar = calendar.assign(date=pd.to_datetime(calendar["date"]))
         return cls(
@@ -68,4 +70,5 @@ class ForecastContext:
 
     @property
     def horizon(self) -> pd.Series:
+        """Horizon in days (target date minus cutoff) of each target row."""
         return (self.targets["date"] - self.cutoff).dt.days

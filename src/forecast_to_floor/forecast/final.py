@@ -79,6 +79,18 @@ def make_final_forecast(
     n_scenarios: int = 500,
     seed: int = 0,
 ) -> pd.DataFrame:
+    """Refit the selected setup on all history and forecast the Kaggle test rows.
+
+    Args:
+        engine: Database engine.
+        label: ``round:setup`` of a single model or an ensemble.
+        run_name: Name stored in ``forecast.final_run``.
+        n_scenarios: Scenarios sampled for the P10/P50/P90 bands.
+        seed: Random seed of the scenarios.
+
+    Returns:
+        ``id, warehouse, date, horizon, yhat, p10, p50, p90`` per test row.
+    """
     panel = Panel.from_db(engine)
     targets = pd.read_sql(
         "SELECT id, warehouse, date FROM core.forecast_target", engine, parse_dates=["date"]

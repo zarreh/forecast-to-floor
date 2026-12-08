@@ -48,6 +48,15 @@ ForecasterFactory = Callable[[], Forecaster]
 
 @dataclass(frozen=True)
 class BacktestConfig:
+    """Backtest design: window length, minimum history and the origin lists.
+
+    Attributes:
+        horizon_days: Forecast window in days (61, like the Kaggle test period).
+        min_history_days: History a warehouse needs before it is scored.
+        tuning_origins: Origins used for every development decision.
+        confirm_origins: Held-back origins, scored only to confirm the choice.
+    """
+
     horizon_days: int
     min_history_days: int
     tuning_origins: tuple[pd.Timestamp, ...]
@@ -55,6 +64,7 @@ class BacktestConfig:
 
     @classmethod
     def from_yaml(cls, path: Path = DEFAULT_CONFIG) -> BacktestConfig:
+        """Read the ``backtest`` block of ``configs/backtest.yaml``."""
         raw = yaml.safe_load(path.read_text())["backtest"]
         return cls(
             horizon_days=int(raw["horizon_days"]),
@@ -64,6 +74,11 @@ class BacktestConfig:
         )
 
     def origins(self, split: Split = "tuning") -> list[tuple[pd.Timestamp, str]]:
+        """Origins with their split label.
+
+        Args:
+            split: ``"tuning"``, ``"confirm"`` or ``"all"`` (sorted by date).
+        """
         tuning = [(o, "tuning") for o in self.tuning_origins]
         confirm = [(o, "confirm") for o in self.confirm_origins]
         if split == "tuning":
@@ -114,6 +129,19 @@ def run_origin(
     split: str,
     cfg: BacktestConfig,
 ) -> tuple[pd.DataFrame, pd.DataFrame | None]:
+    """Forecast one origin with a fresh model.
+
+    Args:
+        factory: Zero-argument callable returning a new forecaster.
+        panel: All data; the model only ever sees a leakage-safe context.
+        cutoff: The origin (last observed day).
+        split: ``"tuning"`` or ``"confirm"``.
+        cfg: Backtest design.
+
+    Returns:
+        The validated predictions (``origin, split, warehouse, date, y, yhat, horizon``)
+        and the model's feature importance, or ``None`` if it has none.
+    """
     targets = build_targets(panel, cutoff, cfg.horizon_days, cfg.min_history_days)
     model = factory()
     ctx = panel.context(cutoff, targets[KEYS])

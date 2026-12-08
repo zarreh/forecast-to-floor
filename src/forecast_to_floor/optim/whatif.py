@@ -18,6 +18,20 @@ from forecast_to_floor.optim.params import OpsParams, required_hours
 
 
 class WhatIfRequest(BaseModel):
+    """Bounded what-if overrides; unknown or out-of-range values are rejected.
+
+    Attributes:
+        warehouses: Warehouses to re-plan.
+        demand_multiplier: Scales forecast orders (0.7-1.5).
+        minutes_per_order_multiplier: Productivity change, below 1 is faster (0.7-1.3).
+        wage_multiplier: Scales wages (0.8-1.5).
+        overtime_premium: Overtime as a multiple of the wage (1-2.5).
+        temp_premium: Temp hours as a multiple of the wage (1-3).
+        max_overtime_hours: Overtime per worker per shift (0-4).
+        temp_capacity_multiplier: Scales temp capacity (0-3).
+        unmet_penalty: Unmet hours as a multiple of the wage (1-10).
+    """
+
     model_config = ConfigDict(extra="forbid")
 
     warehouses: list[str] = Field(min_length=1, max_length=7)
@@ -39,6 +53,7 @@ class WhatIfRequest(BaseModel):
 
 
 def apply_overrides(params: OpsParams, req: WhatIfRequest) -> OpsParams:
+    """Return a copy of ``params`` with the request's overrides applied."""
     wh = params.warehouses.copy()
     wh["minutes_per_order"] *= req.minutes_per_order_multiplier
     wh["hourly_wage"] *= req.wage_multiplier

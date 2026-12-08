@@ -40,9 +40,11 @@ class Settings(BaseSettings):
 
     @property
     def raw_dir(self) -> Path:
+        """Folder of the raw competition CSVs."""
         return self.data_dir / "raw"
 
 
 @lru_cache
 def get_settings() -> Settings:
+    """Cached :class:`Settings` instance."""
     return Settings()

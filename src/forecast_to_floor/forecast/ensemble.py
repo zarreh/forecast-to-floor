@@ -49,6 +49,16 @@ def _wmape(y: np.ndarray, yhat: np.ndarray) -> float:
 
 
 def fit_weights(wide: pd.DataFrame, members: Sequence[str], method: WeightMethod) -> np.ndarray:
+    """Member weights for a method.
+
+    Args:
+        wide: Frame from :func:`load_members` with the actuals ``y``.
+        members: ``round:setup`` labels.
+        method: ``mean``, ``inverse_wmape`` or ``optimized`` (SLSQP on the simplex).
+
+    Returns:
+        Non-negative weights that sum to 1.
+    """
     preds = wide[list(members)].to_numpy()
     y = wide["y"].to_numpy()
     k = len(members)
@@ -73,6 +83,7 @@ def fit_weights(wide: pd.DataFrame, members: Sequence[str], method: WeightMethod
 
 
 def combine(wide: pd.DataFrame, members: Sequence[str], weights: np.ndarray) -> pd.DataFrame:
+    """Weighted average of the member columns, keeping the key columns."""
     out = wide[KEY_COLUMNS].copy()
     out["yhat"] = wide[list(members)].to_numpy() @ weights
     return out

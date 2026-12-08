@@ -30,6 +30,8 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class StudyResult:
+    """Plans and their out-of-sample evaluations for one study."""
+
     plans: dict[str, PlanResult]
     evaluations: pd.DataFrame  # kind, demand_set, warehouse, KPIs
 

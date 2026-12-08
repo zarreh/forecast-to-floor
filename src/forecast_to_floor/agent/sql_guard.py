@@ -79,6 +79,16 @@ def validate(sql: str, max_rows: int = MAX_ROWS) -> str:
 
 
 def run_query(engine: Engine, sql: str, timeout_ms: int = 5000) -> pd.DataFrame:
+    """Validate and run a query in a read-only transaction with a statement timeout.
+
+    Args:
+        engine: Database engine.
+        sql: The model-written query.
+        timeout_ms: Statement timeout in milliseconds.
+
+    Raises:
+        SQLRejectedError: If the query breaks a safety rule.
+    """
     safe = validate(sql)
     with engine.connect() as conn:
         conn.exec_driver_sql("SET TRANSACTION READ ONLY")

@@ -23,6 +23,7 @@ def _read(engine: Engine, sql: str, **params: Any) -> pd.DataFrame:
 
 
 def split_label(label: str) -> tuple[str, str]:
+    """Split ``round:setup`` into its two parts."""
     if ":" not in label:
         raise ValueError(f"Setup must be given as 'round:setup', got '{label}'")
     round_name, setup = label.split(":", 1)
@@ -71,6 +72,7 @@ def resolve_setups(engine: Engine, names: list[str], split: str = "tuning") -> l
 
 
 def warehouses(engine: Engine) -> pd.DataFrame:
+    """The warehouses with country, history span and mean orders of the last 90 days."""
     return _read(
         engine,
         """
@@ -87,6 +89,7 @@ def warehouses(engine: Engine) -> pd.DataFrame:
 def actuals(
     engine: Engine, warehouse: str | None = None, start: str | None = None, end: str | None = None
 ) -> pd.DataFrame:
+    """Observed daily orders with holiday names, for one warehouse or all, in a range."""
     return _read(
         engine,
         """
@@ -126,11 +129,13 @@ def holidays(
 
 
 def final_run(engine: Engine) -> dict[str, Any] | None:
+    """The latest final-forecast run (setup, cutoff, scores) or ``None``."""
     df = _read(engine, "SELECT * FROM forecast.final_run ORDER BY created_at DESC LIMIT 1")
     return None if df.empty else {str(k): v for k, v in df.iloc[0].to_dict().items()}
 
 
 def final_forecast(engine: Engine, warehouse: str | None = None) -> pd.DataFrame:
+    """Daily test-period forecast with P10/P50/P90 and holiday names."""
     return _read(
         engine,
         """
@@ -180,6 +185,9 @@ def leaderboard(
 def model_breakdown(
     engine: Engine, setups: list[str], breakdown: str, split: str = "tuning"
 ) -> pd.DataFrame:
+    """WMAPE and bias of setups by a breakdown (warehouse, horizon week, weekday, day type,
+    origin or month).
+    """
     if breakdown not in BREAKDOWNS:
         raise ValueError(f"breakdown must be one of {BREAKDOWNS}")
     labels = [f"{r}:{s}" for r, s in map(split_label, setups)]
@@ -201,6 +209,7 @@ def model_breakdown(
 def backtest_series(
     engine: Engine, setups: list[str], origin: str, warehouse: str, split: str = "tuning"
 ) -> pd.DataFrame:
+    """Forecast against actuals for one backtest window and warehouse."""
     labels = [f"{r}:{s}" for r, s in map(split_label, setups)]
     return _read(
         engine,
@@ -219,6 +228,7 @@ def backtest_series(
 
 
 def origins(engine: Engine) -> pd.DataFrame:
+    """Distinct backtest origins with their split."""
     return _read(
         engine,
         "SELECT DISTINCT origin, split FROM forecast.backtest_prediction ORDER BY origin",
@@ -226,6 +236,7 @@ def origins(engine: Engine) -> pd.DataFrame:
 
 
 def feature_importance(engine: Engine, setup: str, top: int = 20) -> pd.DataFrame:
+    """Gain importance of a tree setup's tuning run, largest first."""
     round_name, name = split_label(setup)
     return _read(
         engine,
@@ -242,6 +253,7 @@ def feature_importance(engine: Engine, setup: str, top: int = 20) -> pd.DataFram
 
 
 def plans(engine: Engine, study: str | None = None) -> pd.DataFrame:
+    """Staffing plans (headcount, expected cost, status), optionally for one study."""
     return _read(
         engine,
         """
@@ -256,6 +268,7 @@ def plans(engine: Engine, study: str | None = None) -> pd.DataFrame:
 
 
 def plan_evaluations(engine: Engine, study: str, warehouse: str | None = "ALL") -> pd.DataFrame:
+    """Cost components and service level per plan and demand set."""
     return _read(
         engine,
         """
@@ -279,6 +292,7 @@ def plan_evaluations(engine: Engine, study: str, warehouse: str | None = "ALL") 
 
 
 def plan_roster(engine: Engine, plan_id: str) -> pd.DataFrame:
+    """Permanent workers per warehouse, shift and weekly pattern."""
     return _read(
         engine,
         """
@@ -290,6 +304,7 @@ def plan_roster(engine: Engine, plan_id: str) -> pd.DataFrame:
 
 
 def plan_daily(engine: Engine, plan_id: str, warehouse: str | None = None) -> pd.DataFrame:
+    """Daily required, rostered, overtime, temp and unmet hours of a plan."""
     return _read(
         engine,
         """

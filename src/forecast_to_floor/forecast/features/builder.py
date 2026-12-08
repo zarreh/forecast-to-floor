@@ -78,6 +78,21 @@ YEAR = 364  # 52 weeks: same weekday one year back
 
 
 class FeatureConfig(BaseModel):
+    """Feature and target settings; every group can be switched off for ablations.
+
+    Attributes:
+        horizon_days: Longest horizon in a training row (61).
+        origin_stride: Days between training sub-origins.
+        min_origin_history_days: History a sub-origin needs.
+        train_window_days: Optional cap on the history used for training.
+        level_window: Days in the level that normalises the target.
+        groups: Feature groups to include (calendar, holiday, history, yoy,
+            user_activity, static).
+        target: ``ratio`` (orders / level), ``log_ratio``, ``raw`` or ``log``.
+        drop_disrupted_targets: Drop training targets on disrupted days.
+        recency_halflife_days: Half-life of the row weights, or ``None``.
+    """
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     horizon_days: int = 61
@@ -93,6 +108,8 @@ class FeatureConfig(BaseModel):
 
 @dataclass(frozen=True)
 class FeatureFrame:
+    """Design matrix, target, row keys, origin level and sample weights."""
+
     keys: pd.DataFrame  # warehouse, origin, date, horizon
     X: pd.DataFrame
     y: np.ndarray | None  # transformed target (None for prediction rows)
@@ -101,15 +118,24 @@ class FeatureFrame:
 
     @property
     def categorical(self) -> list[str]:
+        """Names of the columns that are categorical."""
         return [c for c in CATEGORICAL if c in self.X.columns]
 
 
 class FeatureBuilder:
+    """Turns a :class:`~forecast_to_floor.forecast.panel.ForecastContext` into rows for a
+    global direct multi-horizon model.
+
+    Training rows come from historical sub-origins inside the history, prediction rows
+    from the real cutoff; each row looks back from its own origin only.
+    """
+
     def __init__(self, cfg: FeatureConfig | None = None) -> None:
         self.cfg = cfg or FeatureConfig()
 
     @property
     def columns(self) -> list[str]:
+        """Names of the feature columns for the configured groups."""
         return ["horizon", *[c for g in self.cfg.groups for c in GROUP_COLUMNS[g]]]
 
     # ------------------------------------------------------------------ public API
@@ -123,6 +149,12 @@ class FeatureBuilder:
         return train, pred
 
     def inverse(self, yhat: np.ndarray, level: np.ndarray) -> np.ndarray:
+        """Map model outputs back to orders.
+
+        Args:
+            yhat: Predictions in target units.
+            level: The origin level of each row.
+        """
         mode = self.cfg.target
         if mode == "ratio":
             out = yhat * level
