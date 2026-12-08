@@ -22,10 +22,19 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
 from forecast_to_floor.data.load import COUNTRY_BY_CITY
-from forecast_to_floor.forecast.features.calendar import KNOWN_AHEAD_FLAGS, calendar_features
+from forecast_to_floor.forecast.features.calendar import (
+    AHEAD_GROUP_CATEGORIES,
+    KNOWN_AHEAD_FLAGS,
+    calendar_features,
+    holiday_ahead_features,
+)
 from forecast_to_floor.forecast.panel import ForecastContext
 
-FeatureGroup = Literal["calendar", "holiday", "history", "yoy", "user_activity", "static"]
+FeatureGroup = Literal[
+    "calendar", "holiday", "history", "yoy", "user_activity", "static", "holiday_ahead", "young"
+]
+# The default set. ``holiday_ahead`` and ``young`` (Round 5) are opt-in so that earlier rounds'
+# stored specs keep producing exactly the same features.
 ALL_GROUPS: tuple[FeatureGroup, ...] = (
     "calendar",
     "holiday",
@@ -71,8 +80,16 @@ GROUP_COLUMNS: dict[str, list[str]] = {
     "yoy": ["yoy_ratio", "yoy_ratio_smooth", "yoy2_ratio", "yoy_growth"],
     "user_activity": ["ua1_momentum", "ua2_momentum", "ua2_per_order"],
     "static": ["warehouse", "country"],
+    "holiday_ahead": [
+        "next_off_group",
+        "next_off_closed",
+        "days_to_next_closed",
+        "off_run_ahead",
+        "event_ly_ratio",
+    ],
+    "young": ["wh_age_days", "trend91"],
 }
-CATEGORICAL = ("warehouse", "country", "holiday_group")
+CATEGORICAL = ("warehouse", "country", "holiday_group", "next_off_group")
 DISRUPTION_FLAGS = ["shutdown", "mini_shutdown", "blackout", "frankfurt_shutdown"]
 YEAR = 364  # 52 weeks: same weekday one year back
 
@@ -91,6 +108,9 @@ class FeatureConfig(BaseModel):
         target: ``ratio`` (orders / level), ``log_ratio``, ``raw`` or ``log``.
         drop_disrupted_targets: Drop training targets on disrupted days.
         recency_halflife_days: Half-life of the row weights, or ``None``.
+        recency_halflife_young_days: Half-life applied instead to warehouses younger than
+            ``young_age_days`` at the cutoff, or ``None`` to treat all warehouses alike.
+        young_age_days: Age (days of history at the cutoff) below which a warehouse is young.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -104,6 +124,8 @@ class FeatureConfig(BaseModel):
     target: TargetMode = "ratio"
     drop_disrupted_targets: bool = True
     recency_halflife_days: float | None = None
+    recency_halflife_young_days: float | None = None
+    young_age_days: int = 900
 
 
 @dataclass(frozen=True)
@@ -245,7 +267,20 @@ class FeatureBuilder:
                 s.ua2_per_order_91, io, j
             )
 
+        if "young" in groups:
+            feats["wh_age_days"] = (io - s.first_obs[j]).astype(float)
+            feats["trend91"] = s.at(s.lvl91, io, j) / s.at(s.lvl91, io - 91, j)
+        if "holiday_ahead" in groups:
+            ahead = s.ahead_feats.reindex(pd.MultiIndex.from_arrays([warehouse, date]))
+            for c in ("next_off_closed", "days_to_next_closed", "off_run_ahead"):
+                feats[c] = ahead[c].to_numpy(dtype=float)
+            feats["event_ly_ratio"] = self._event_ly_ratio(s, ahead, io, j)
+
         X = pd.DataFrame(feats)
+        if "holiday_ahead" in groups:
+            X["next_off_group"] = pd.Categorical(
+                ahead["next_off_group"].astype(str).to_numpy(), categories=AHEAD_GROUP_CATEGORIES
+            )
         if groups & {"calendar", "holiday"}:
             cal = s.calendar_feats.reindex(pd.MultiIndex.from_arrays([warehouse, date]))
             cal_cols = [c for g in ("calendar", "holiday") if g in groups for c in GROUP_COLUMNS[g]]
@@ -273,12 +308,29 @@ class FeatureBuilder:
                 keep &= ~s.disrupted[id_, j]
             y = self._transform(actual, level)
             keep &= np.isfinite(y)
+            age = (s.n_dates - 1 - id_).astype(float)
             if cfg.recency_halflife_days:
-                age = (s.n_dates - 1 - id_).astype(float)
                 weight = 0.5 ** (age / cfg.recency_halflife_days)
+            if cfg.recency_halflife_young_days:
+                young = (s.n_dates - 1 - s.first_obs[j]) < cfg.young_age_days
+                weight = np.where(young, 0.5 ** (age / cfg.recency_halflife_young_days), weight)
             X, keys = X[keep].reset_index(drop=True), keys[keep].reset_index(drop=True)
             y, weight, level = y[keep], weight[keep], level[keep]
         return FeatureFrame(keys=keys, X=X, y=y, weight=weight, level=level)
+
+    @staticmethod
+    def _event_ly_ratio(
+        s: _OriginState, ahead: pd.DataFrame, io: np.ndarray, j: np.ndarray
+    ) -> np.ndarray:
+        """Orders on the aligned day around the same holiday last year, over the level shortly
+        before that holiday. NaN unless the aligned day is on or before the row's own origin."""
+        ly = (pd.to_datetime(ahead["event_ly_date"]) - s.start).dt.days.to_numpy(dtype=float)
+        anchor = (pd.to_datetime(ahead["event_ly_anchor"]) - s.start).dt.days.to_numpy(dtype=float)
+        known = np.isfinite(ly) & np.isfinite(anchor) & (ly <= io)
+        ly_i = np.where(known, ly, -1).astype(int)
+        anchor_i = np.where(known, anchor, -1).astype(int)
+        ratio = s.at(s.orders, ly_i, j) / s.at(s.lvl28, anchor_i, j)
+        return np.where(known, ratio, np.nan)
 
     def _transform(self, y: np.ndarray, level: np.ndarray) -> np.ndarray:
         mode = self.cfg.target
@@ -320,6 +372,7 @@ class _OriginState:
     ua2_per_order_91: np.ndarray
     disrupted: np.ndarray
     calendar_feats: pd.DataFrame
+    ahead_feats: pd.DataFrame
     holiday_categories: list[str]
 
     @classmethod
@@ -378,6 +431,7 @@ class _OriginState:
             ua2_per_order_91=ua2_per_order.rolling(91, min_periods=21).mean().to_numpy(),
             disrupted=disrupted.to_numpy(),
             calendar_feats=cal_feats,
+            ahead_feats=holiday_ahead_features(cal).set_index(["warehouse", "date"]),
             holiday_categories=list(cal_feats["holiday_group"].cat.categories),
         )
 

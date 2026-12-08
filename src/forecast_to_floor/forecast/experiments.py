@@ -137,7 +137,7 @@ def record_result(
     use_mlflow: bool,
 ) -> SetupResult:
     """Score predictions (with breakdown columns) and log them to MLflow and Postgres."""
-    breakdowns = {b: metrics.breakdown(pred, b) for b in BREAKDOWNS}
+    breakdowns = {b: metrics.breakdown(pred, b) for b in BREAKDOWNS if b in pred}
     summary = metrics.summarize(pred)
     run_id = (
         _log_mlflow(

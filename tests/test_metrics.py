@@ -40,3 +40,22 @@ def test_summarize_weights_origins_equally() -> None:
     s = metrics.summarize(pred)
     assert s["wmape_mean"] == pytest.approx(0.25)  # (0 + 0.5) / 2
     assert s["wmape_pooled"] == pytest.approx(50 / 400)
+
+
+def test_next_off_names_the_upcoming_holiday() -> None:
+    dates = pd.date_range("2023-12-18", periods=10)
+    cal = pd.DataFrame(
+        {
+            "warehouse": "W",
+            "date": dates,
+            "holiday_name": ["Christmas Eve" if d.day == 24 else None for d in dates],
+            "holiday": dates.day == 24,
+            "shops_closed": False,
+        }
+    )
+    pred = pd.DataFrame({"warehouse": "W", "date": dates, "horizon": range(1, 11)})
+    out = metrics.add_breakdown_columns(pred, cal).set_index("date")
+    assert out.loc["2023-12-21", "next_off"] == "christmas_eve"
+    assert out.loc["2023-12-23", "next_off"] == "christmas_eve"
+    assert out.loc["2023-12-20", "next_off"] == "none"  # four days ahead
+    assert out.loc["2023-12-24", "next_off"] == "none"  # the holiday itself

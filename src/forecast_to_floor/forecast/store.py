@@ -10,7 +10,7 @@ import pandas as pd
 from sqlalchemy import Engine, bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 
-BREAKDOWNS = ("origin", "warehouse", "horizon_week", "dow", "day_type", "month")
+BREAKDOWNS = ("origin", "warehouse", "horizon_week", "dow", "day_type", "month", "next_off")
 PREDICTION_COLUMNS = ["origin", "split", "warehouse", "date", "horizon", "y", "yhat"]
 
 

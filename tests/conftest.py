@@ -34,7 +34,9 @@ def make_panel(seed: int = 0) -> Panel:
                 "warehouse": wh,
                 "date": cal_dates,
                 "period": np.where(cal_dates <= LAST_TRAIN_DAY, "train", "future"),
-                "holiday_name": None,
+                "holiday_name": np.where(
+                    (cal_dates.month == 12) & (cal_dates.day == 26), "2nd Christmas Day", None
+                ),
                 "holiday": (cal_dates.month == 12) & (cal_dates.day == 26),
                 "shops_closed": False,
                 "winter_school_holidays": False,

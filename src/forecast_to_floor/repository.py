@@ -11,7 +11,7 @@ from typing import Any
 import pandas as pd
 from sqlalchemy import Engine, bindparam, text
 
-BREAKDOWNS = ("warehouse", "horizon_week", "dow", "day_type", "origin", "month")
+BREAKDOWNS = ("warehouse", "horizon_week", "dow", "day_type", "origin", "month", "next_off")
 
 
 def _read(engine: Engine, sql: str, **params: Any) -> pd.DataFrame:

@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from forecast_to_floor.forecast.features.builder import FeatureBuilder, FeatureConfig
-from forecast_to_floor.forecast.features.calendar import calendar_features
+from forecast_to_floor.forecast.features.builder import ALL_GROUPS, FeatureBuilder, FeatureConfig
+from forecast_to_floor.forecast.features.calendar import calendar_features, holiday_ahead_features
 from forecast_to_floor.forecast.panel import Panel
 
 
@@ -36,12 +36,17 @@ def test_calendar_distance_features() -> None:
     assert np.isnan(f.loc["2024-03-29", "days_from_xmas_eve"])
 
 
-def test_training_rows_only_use_data_up_to_their_own_origin(panel: Panel) -> None:
+@pytest.mark.parametrize("extra", [(), ("holiday_ahead", "young")], ids=["default", "round5"])
+def test_training_rows_only_use_data_up_to_their_own_origin(
+    panel: Panel, extra: tuple[str, ...]
+) -> None:
     """A training row built at sub-origin o must equal a prediction made with cutoff o."""
-    cfg = FeatureConfig(horizon_days=28, origin_stride=5)
+    cfg = FeatureConfig(horizon_days=28, origin_stride=5, groups=(*ALL_GROUPS, *extra))
     builder = FeatureBuilder(cfg)
     train, _ = builder.build(_ctx(panel, "2023-10-31"))
-    sub_origin = train.keys["origin"].iloc[len(train.keys) // 2]
+    # A sub-origin a few weeks before Christmas 2022, so holiday features are non-trivial.
+    origins = train.keys["origin"].drop_duplicates()
+    sub_origin = origins.iloc[(origins - pd.Timestamp("2022-12-05")).abs().argmin()]
     rows = (train.keys["origin"] == sub_origin) & (train.keys["warehouse"] == "Old_1")
     expected = train.X[rows].reset_index(drop=True)
 
@@ -85,3 +90,58 @@ def test_recency_weights_decay_with_age(panel: Panel) -> None:
     month_old = train.keys["date"] == pd.Timestamp("2023-10-01")
     assert train.weight[newest.to_numpy()].max() == pytest.approx(1.0)
     assert train.weight[month_old.to_numpy()].max() == pytest.approx(0.5)
+
+
+def test_holiday_ahead_labels_runs_and_aligns_last_year() -> None:
+    dates = pd.date_range("2023-03-20", "2024-04-05")
+    names = {
+        "2023-04-07": "Good Friday",
+        "2023-04-10": "Easter Monday",
+        "2024-03-29": "Good Friday",
+        "2024-04-01": "Easter Monday",
+    }
+    off_days = {"2023-04-08", "2023-04-09", "2024-03-30", "2024-03-31", *names}
+    cal = pd.DataFrame(
+        {
+            "warehouse": "W",
+            "date": dates,
+            "holiday_name": [names.get(str(d.date())) for d in dates],
+            "holiday": [str(d.date()) in off_days for d in dates],
+            "shops_closed": [str(d.date()) == "2024-04-01" for d in dates],
+        }
+    )
+    f = holiday_ahead_features(cal).set_index("date")
+    # The unnamed Easter weekend belongs to the Easter run, not a bare closure.
+    assert f.loc["2024-03-29", "next_off_group"] == "easter"
+    assert f.loc["2024-03-27", "next_off_group"] == "easter"
+    assert f.loc["2024-03-27", "off_run_ahead"] == 4
+    assert f.loc["2024-03-27", "days_to_next_closed"] == 5
+    assert f.loc["2024-03-10", "next_off_group"] == "none"
+    # Two days before Good Friday 2024 aligns with two days before Good Friday 2023.
+    assert f.loc["2024-03-27", "event_ly_date"] == pd.Timestamp("2023-04-05")
+    assert f.loc["2024-03-27", "event_ly_anchor"] == pd.Timestamp("2023-03-30")
+    assert pd.isna(f.loc["2023-04-05", "event_ly_date"])  # no earlier occurrence
+
+
+def test_event_ly_ratio_never_reads_after_the_origin(panel: Panel) -> None:
+    """Last year's aligned day must be known at the row's origin, or the feature is NaN."""
+    cfg = FeatureConfig(horizon_days=61, groups=(*ALL_GROUPS, "holiday_ahead"))
+    _, pred = FeatureBuilder(cfg).build(_ctx(panel, "2023-11-30", days=40))
+    xmas = pred.keys["date"] == pd.Timestamp("2023-12-24")
+    value = pred.X.loc[xmas, "event_ly_ratio"].iloc[0]
+    actual_ly = panel.orders.set_index(["warehouse", "date"]).loc[
+        ("Old_1", pd.Timestamp("2022-12-24")), "orders"
+    ]
+    assert np.isfinite(value) and value == pytest.approx(actual_ly / 1000, rel=0.5)
+    # A context whose history stops before last year's event cannot see it.
+    _, early = FeatureBuilder(cfg).build(_ctx(panel, "2022-12-20", days=10))
+    assert early.X["event_ly_ratio"].isna().all()
+
+
+def test_young_warehouse_weights(panel: Panel) -> None:
+    cfg = FeatureConfig(recency_halflife_young_days=10, young_age_days=200)
+    train, _ = FeatureBuilder(cfg).build(_ctx(panel, "2023-12-31", days=28))
+    young = train.keys["warehouse"] == "Young_1"
+    month_old = train.keys["date"] == pd.Timestamp("2023-12-01")
+    assert train.weight[(young & month_old).to_numpy()].max() < 0.2
+    assert train.weight[(~young).to_numpy()].min() == 1.0

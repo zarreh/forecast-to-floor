@@ -78,7 +78,33 @@ def add_breakdown_columns(pred: pd.DataFrame, calendar: pd.DataFrame) -> pd.Data
         ordered=True,
     )
     out["month"] = out["date"].dt.month
+    if "holiday_name" in calendar.columns:
+        out = _add_next_off(out, calendar)
     return out
+
+
+def _add_next_off(out: pd.DataFrame, calendar: pd.DataFrame) -> pd.DataFrame:
+    """``next_off``: the group of the day off 1-3 days ahead (e.g. ``christmas_eve``), else
+    ``none``; slices the pre-holiday error by which holiday is coming."""
+    from forecast_to_floor.forecast.features.calendar import holiday_ahead_features
+
+    ahead = holiday_ahead_features(calendar)
+    cal = calendar[["warehouse", "date", "holiday", "shops_closed"]]
+    off = cal["holiday"].astype(bool) | cal["shops_closed"].astype(bool)
+    days = (
+        cal.assign(off_date=cal["date"].where(off))
+        .sort_values(["warehouse", "date"])
+        .groupby("warehouse")["off_date"]
+        .transform(lambda s: s.shift(-1)[::-1].ffill()[::-1])
+    )
+    gap = (days - cal["date"]).dt.days
+    near = pd.DataFrame(
+        {"warehouse": cal["warehouse"], "date": cal["date"], "gap": gap.to_numpy()}
+    ).merge(ahead[["warehouse", "date", "next_off_group"]], on=["warehouse", "date"])
+    near["next_off"] = np.where(
+        near["gap"].between(1, 3), near["next_off_group"].astype(str), "none"
+    )
+    return out.merge(near[["warehouse", "date", "next_off"]], on=["warehouse", "date"], how="left")
 
 
 def breakdown(pred: pd.DataFrame, by: str | list[str]) -> pd.DataFrame:
