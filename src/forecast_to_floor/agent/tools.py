@@ -45,6 +45,29 @@ def _payload(kind: str, df: pd.DataFrame | None = None, **extra: Any) -> str:
     return json.dumps(body, default=str)
 
 
+DEMAND_SETS = {"oos": "forecast_scenarios", "actual": "actual_demand"}
+
+
+def plan_comparison(evals: pd.DataFrame) -> dict[str, Any]:
+    """Stochastic versus deterministic total cost per demand set, precomputed so the model never
+    has to compare (or subtract) cost rows itself."""
+    out: dict[str, Any] = {}
+    for demand_set, g in evals.groupby("demand_set", sort=False):
+        cost = g.drop_duplicates("kind").set_index("kind")["total_cost"].astype(float)
+        if not {"deterministic", "stochastic"} <= set(cost.index):
+            continue
+        det, sto = cost["deterministic"], cost["stochastic"]
+        pct = round((sto - det) / det * 100, 2) if det else None
+        out[DEMAND_SETS.get(str(demand_set), str(demand_set))] = {
+            "cheaper_plan": "stochastic" if sto < det else "deterministic",
+            "deterministic_cost": round(det),
+            "stochastic_cost": round(sto),
+            "stochastic_minus_deterministic": round(sto - det),
+            "stochastic_minus_deterministic_pct": pct,
+        }
+    return out
+
+
 def build_tools(engine: Engine) -> list[BaseTool]:
     """Bind the tools to a database engine."""
 
@@ -65,7 +88,9 @@ def build_tools(engine: Engine) -> list[BaseTool]:
     def get_forecast(warehouse: str | None = None) -> str:
         """The final forecast for the Kaggle test period (2024-03-16..2024-05-15) with an 80%
         interval (p10..p90). With a warehouse: daily rows plus precomputed period_totals (use
-        those; never add up rows yourself). Without: per-warehouse totals."""
+        those; never add up rows yourself). Without (or 'ALL'): per-warehouse totals."""
+        if warehouse is not None and warehouse.strip().upper() in {"", "ALL"}:
+            warehouse = None
         run = repo.final_run(engine)
         if run is None:
             return _payload("error", message="No final forecast has been produced yet.")
@@ -177,13 +202,16 @@ def build_tools(engine: Engine) -> list[BaseTool]:
     @tool
     def get_staffing_plan(study: str = "test_period", warehouse: str = "ALL") -> str:
         """Staffing plans built from the forecast: deterministic (point forecast) vs stochastic
-        (forecast scenarios). Returns headcount and the expected out-of-sample cost breakdown
-        (roster, overtime, temps, unmet) and service level. warehouse='ALL' for the total."""
+        (forecast scenarios). Returns `comparison` (which plan is cheaper, per demand set: use it
+        rather than comparing rows), headcount, the cost breakdown (roster, overtime, temps,
+        unmet) and service level. warehouse='ALL' for the total. Studies: 'test_period' and the
+        backtests 'bt_2023-03-15', 'bt_2023-11-15', 'bt_2024-01-14' (these also have
+        actual_demand)."""
         plans = repo.plans(engine, study)
         if plans.empty:
             return _payload("error", message=f"No staffing study '{study}' found.")
         evals = repo.plan_evaluations(engine, study, warehouse)
-        return _payload("staffing", evals, plans=_records(plans))
+        return _payload("staffing", evals, comparison=plan_comparison(evals), plans=_records(plans))
 
     @tool
     def get_roster(plan_id: str, warehouse: str) -> str:

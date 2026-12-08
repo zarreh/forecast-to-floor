@@ -55,7 +55,7 @@ sequenceDiagram
 | Tools | 12 typed, read-only tools ([list](tools.md)); results are compact JSON, with summary fields first so a truncated context keeps what matters |
 | Memory | Conversation threads in Postgres (`AsyncPostgresSaver`, `app` schema). No long-term memory |
 | Streaming | AG-UI events over SSE (`ag-ui-langgraph`), consumed by assistant-ui in the React app |
-| Prompt | A short system prompt (`agent/prompt.md`): what the project is, seven rules (every number from a tool, no arithmetic over rows, lead with the answer, stay in scope, report limits) |
+| Prompt | A short system prompt (`agent/prompt.md`): what the project is, seven rules (every number from a tool, no arithmetic over rows, lead with the answer, stay in scope, report limits) and a compact data map, so ad-hoc questions become one aggregate `run_sql` query instead of a long daily series |
 | Page context | The dashboard sends what the user is looking at (page and selection, e.g. *Forecast; warehouse: Munich_1*) in the AG-UI `context` field. The API reduces it to one capped line (≤ 4 items, ≤ 200 characters each, ≤ 600 in total, no control characters) and a middleware appends it to the system prompt **for that run only**, so it never enters the stored thread |
 | Terminology | Setup names are forgiving: `tft` or `lightgbm` resolves to its best run, so the model need not know experiment labels |
 
@@ -63,7 +63,8 @@ sequenceDiagram
 
 - **Typed tools instead of free-form SQL.** The common questions (leaderboard, breakdowns,
   forecast, plans, what-if) have a purpose-built tool that returns exactly the right slice with
-  precomputed totals. Ad-hoc SQL is the last resort and heavily constrained.
+  precomputed totals. Ad-hoc SQL covers the rest (weekday patterns, yearly growth, weather
+  effects) as one aggregate query, and is heavily constrained.
 - **The same payload feeds the UI.** Each tool result has a `kind` (`table`, `timeseries`,
   `grouped_bar`, `backtest`, `staffing`, `what_if` …) that the dashboard renders, so the chart next
   to an answer is built from the numbers the tool returned, never from the model's text.

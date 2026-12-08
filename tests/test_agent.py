@@ -1,6 +1,7 @@
 import json
 from typing import Any
 
+import pandas as pd
 import pytest
 from langchain.agents.middleware import ModelRequest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
@@ -105,3 +106,23 @@ def test_forecast_tool_reports_unknown_warehouse_instead_of_crashing() -> None:
     tools = {t.name: t for t in build_tools(get_engine())}
     out = json.loads(tools["get_forecast"].invoke({"warehouse": "munich"}))
     assert out["kind"] == "error" and "Munich_1" in out["message"]
+    totals = json.loads(tools["get_forecast"].invoke({"warehouse": "ALL"}))
+    assert totals["kind"] == "table" and totals["n_rows"] == 7
+
+
+def test_plan_comparison_names_the_cheaper_plan_per_demand_set() -> None:
+    from forecast_to_floor.agent.tools import plan_comparison
+
+    evals = pd.DataFrame(
+        {
+            "kind": ["deterministic", "stochastic", "deterministic", "stochastic"],
+            "demand_set": ["oos", "oos", "actual", "actual"],
+            "total_cost": [100.0, 90.0, 50.0, 60.0],
+        }
+    )
+    out = plan_comparison(evals)
+    assert out["forecast_scenarios"]["cheaper_plan"] == "stochastic"
+    assert out["forecast_scenarios"]["stochastic_minus_deterministic"] == -10
+    assert out["actual_demand"]["cheaper_plan"] == "deterministic"
+    assert out["actual_demand"]["stochastic_minus_deterministic_pct"] == 20.0
+    assert plan_comparison(evals[evals["kind"] == "stochastic"]) == {}
