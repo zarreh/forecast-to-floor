@@ -217,6 +217,10 @@ def fit(
     picked = pick(rows)
     if kind == "auto":
         return picked, None
+    # A request that names only the chart type takes its axes from the picked chart.
+    if not x and picked and picked.get("x"):
+        x = picked["x"]
+        series = series or picked.get("series", "")
     columns = list(rows[0]) if rows else []
     # A series that adds nothing (x already has one row each, or it is x itself) is dropped, so
     # several y columns become grouped bars or lines instead.

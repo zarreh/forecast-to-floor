@@ -127,6 +127,15 @@ def test_payload_dates_are_plain_days() -> None:
     assert row == {"date": "2023-12-23", "ts": "2024-01-19", "avg": 5142.5}
 
 
+def test_warehouse_lists_accept_every_spelling() -> None:
+    from forecast_to_floor.agent.tools import as_list
+
+    assert as_list(["Brno_1"], None) == ["Brno_1"]
+    assert as_list(None, "Brno_1") == ["Brno_1"]
+    assert as_list("Brno_1, Munich_1", ["Brno_1"]) == ["Brno_1", "Munich_1"]
+    assert as_list(None, None) == []
+
+
 def test_roster_patterns_are_spelled_out() -> None:
     from forecast_to_floor.agent.tools import days_off
 

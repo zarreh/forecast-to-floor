@@ -8,16 +8,23 @@ results carry a chart spec (see :mod:`forecast_to_floor.agent.charts`).
 from __future__ import annotations
 
 import json
+import re
 from decimal import Decimal
 from typing import Any, Literal
 
 import pandas as pd
 from langchain_core.tools import BaseTool, tool
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from forecast_to_floor import repository as repo
 from forecast_to_floor.agent.charts import Chart, Requested, fit
-from forecast_to_floor.agent.sql_guard import MAX_ROWS, SQLRejectedError, describe_schema, run_query
+from forecast_to_floor.agent.sql_guard import (
+    ALLOWED_SCHEMAS,
+    MAX_ROWS,
+    SQLRejectedError,
+    describe_schema,
+    run_query,
+)
 
 MAX_ROWS_TO_MODEL = 120
 
@@ -74,6 +81,34 @@ def days_off(pattern: str) -> str:
         DAY_NAMES[body[i : i + 2]] for i in range(0, len(body), 2) if body[i : i + 2] in DAY_NAMES
     ]
     return " and ".join(days)
+
+
+_MISSING_TABLE = re.compile(r'relation "(?:\w+\.)?(\w+)" does not exist')
+
+
+def table_hint(engine: Engine, message: str) -> str:
+    """For a query that named a table in the wrong schema, where that table really is."""
+    m = _MISSING_TABLE.search(message)
+    if not m:
+        return ""
+    sql = text(
+        "SELECT table_schema || '.' || table_name FROM information_schema.tables "
+        "WHERE table_name = :name AND table_schema = ANY(:schemas) ORDER BY 1"
+    )
+    with engine.connect() as conn:
+        found = list(conn.execute(sql, {"name": m.group(1), "schemas": sorted(ALLOWED_SCHEMAS)}))
+    if found:
+        return f" Did you mean {', '.join(r[0] for r in found)}? Run the query again with it."
+    return " Call describe_tables to see the tables."
+
+
+def as_list(*values: list[str] | str | None) -> list[str]:
+    """Warehouse names from whichever spelling a model used: a list, one name, or a comma list."""
+    out: list[str] = []
+    for v in values:
+        items = v.split(",") if isinstance(v, str) else (v or [])
+        out += [s.strip() for s in items if s and s.strip() and s.strip() not in out]
+    return out
 
 
 def plan_comparison(evals: pd.DataFrame) -> dict[str, Any]:
@@ -273,7 +308,7 @@ def build_tools(engine: Engine) -> list[BaseTool]:
 
     @tool
     def run_staffing_what_if(
-        warehouses: list[str],
+        warehouses: list[str] | str | None = None,
         demand_multiplier: float = 1.0,
         minutes_per_order_multiplier: float = 1.0,
         wage_multiplier: float = 1.0,
@@ -281,19 +316,24 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         temp_premium: float | None = None,
         max_overtime_hours: float | None = None,
         temp_capacity_multiplier: float = 1.0,
+        warehouse: list[str] | str | None = None,
     ) -> str:
         """Re-plan staffing for the test period under changed assumptions and compare with the
-        baseline plan. Bounds: demand_multiplier 0.7-1.5, minutes_per_order_multiplier 0.7-1.3,
-        wage_multiplier 0.8-1.5, overtime_premium 1-2.5 (x wage), temp_premium 1-3 (x wage),
+        baseline plan, for one or more warehouses (warehouses, or warehouse for one). Bounds:
+        demand_multiplier 0.7-1.5, minutes_per_order_multiplier 0.7-1.3, wage_multiplier
+        0.8-1.5, overtime_premium 1-2.5 (x wage), temp_premium 1-3 (x wage),
         max_overtime_hours 0-4 per worker per shift, temp_capacity_multiplier 0-3."""
         from forecast_to_floor.optim.store import load_params
         from forecast_to_floor.optim.whatif import WhatIfRequest, run_what_if
 
+        names = as_list(warehouses, warehouse)
+        if not names:
+            return _payload("error", message="Name at least one warehouse, e.g. Prague_1.")
         forecast = repo.final_forecast(engine)
         if forecast.empty:
             return _payload("error", message="No final forecast to plan from yet.")
         req = WhatIfRequest(
-            warehouses=warehouses,
+            warehouses=names,
             demand_multiplier=demand_multiplier,
             minutes_per_order_multiplier=minutes_per_order_multiplier,
             wage_multiplier=wage_multiplier,
@@ -326,7 +366,8 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         a date column, bars per label, grouped bars or a heatmap for two labels, small multiples
         for one line per warehouse, a scatter for two numeric columns, tiles for one row).
         Always give a short title. To choose the chart, set chart to line, bar, diverging
-        (around 0, for bias), heatmap, multiples, scatter, tiles, or table for none, with x,
+        (around 0, for bias), heatmap, multiples, scatter, tiles (or table, only when the user
+        asks for no chart), with x,
         y (numeric columns to plot) and series (the column whose values each get their own
         line, bar group or heatmap row). A chart that doesn't fit the rows falls back to the
         automatic one, and chart_note says why."""
@@ -335,7 +376,9 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         except SQLRejectedError as exc:
             return _payload("error", message=f"Query rejected: {exc}")
         except Exception as exc:  # database errors go back to the model to fix its SQL
-            return _payload("error", message=f"Query failed: {str(exc).splitlines()[0][:300]}")
+            message = str(exc).splitlines()[0][:300]
+            hint = table_hint(engine, message)
+            return _payload("error", message=f"Query failed: {message}{hint}")
         # Small models often send one column as a plain string.
         ys = [c.strip() for c in y.split(",")] if isinstance(y, str) else y
         spec, note = fit(chart, _records(df, MAX_ROWS), x, ys, series)

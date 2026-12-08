@@ -41,8 +41,11 @@ description: "What this project does not do, where it is weak, and what comes ne
 !!! failure "AI analyst"
     - **Small local models are unreliable.** In a real run, `qwen3:8b` mixed up a plan kind with a
       study name and gave up after two tool errors ([Examples](agent/examples.md)). The guardrails
-      kept it from inventing numbers, but it did not answer.
-    - **Evaluation is narrow:** twelve questions, no adversarial suite. The prompt gallery was
+      kept it from inventing numbers, but it did not answer. In one later run it did invent
+      numbers: after querying a table in the wrong schema, it answered with made-up staffing
+      assumptions. SQL errors now name the schema the table is really in, and the model retries
+      with it, but a small model can still break the "every number from a tool" rule.
+    - **Evaluation is narrow:** fourteen questions, no adversarial suite. The prompt gallery was
       checked on `qwen3:8b`, which still varies with small prompt changes: several candidate
       questions (yearly growth, weather effects, Sunday openings) were dropped because the model
       wrote wrong SQL for them.

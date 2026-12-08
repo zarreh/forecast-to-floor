@@ -132,6 +132,13 @@ def test_fit_refuses_charts_that_hide_rows_or_overflow() -> None:
     assert note is not None and "has 9 values" in note
 
 
+def test_fit_takes_missing_axes_from_the_picked_chart() -> None:
+    rows = [{"month": m, "warehouse": w, "orders": 1.0} for m in _days(4) for w in ("a", "b")]
+    chart, note = fit("multiples", rows)
+    assert chart == {"type": "multiples", "x": "month", "y": ["orders"], "series": "warehouse"}
+    assert note is None
+
+
 def test_fit_drops_a_series_that_adds_nothing() -> None:
     wide = [{"warehouse": w, "total_2022": 1.0, "total_2023": 2.0} for w in WAREHOUSES]
     ys = ["total_2022", "total_2023"]
@@ -168,6 +175,10 @@ def test_run_sql_returns_a_chart_spec() -> None:
     assert wrong["chart"]["type"] == "bar" and "x column 'wh'" in wrong["chart_note"]
     one_y = {"query": query, "chart": "bar", "x": "warehouse", "y": "avg_orders"}
     assert json.loads(tools["run_sql"].invoke(one_y))["chart"]["y"] == ["avg_orders"]
+    wrong_schema = json.loads(
+        tools["run_sql"].invoke({"query": "SELECT * FROM core.warehouse_params"})
+    )
+    assert "Did you mean optim.warehouse_params?" in wrong_schema["message"]
     roster = json.loads(
         tools["get_roster"].invoke({"plan_id": "test_period:stochastic", "warehouse": "Prague_1"})
     )

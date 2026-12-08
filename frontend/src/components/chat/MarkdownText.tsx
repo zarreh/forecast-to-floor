@@ -36,6 +36,9 @@ const components = memoizeMarkdownComponents({
   th: ({ className, ...p }) => <th className={cn("bg-muted px-2.5 py-1.5 text-start font-medium", className)} {...p} />,
   td: ({ className, ...p }) => <td className={cn("border-t px-2.5 py-1.5 tabular-nums", className)} {...p} />,
   hr: ({ className, ...p }) => <hr className={cn("my-3", className)} {...p} />,
+  // Charts come from tool results. A model sometimes writes an image link (e.g. a placeholder
+  // chart URL); loading it would show nothing useful and call a third-party server.
+  img: () => null,
   strong: ({ className, ...p }) => <strong className={cn("font-semibold", className)} {...p} />,
   pre: ({ className, ...p }) => (
     <pre className={cn("bg-muted my-2.5 overflow-x-auto rounded-lg p-3 font-mono text-[12px] leading-relaxed", className)} {...p} />
