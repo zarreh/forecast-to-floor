@@ -10,7 +10,7 @@ description: "What this project does not do, where it is weak, and what comes ne
 !!! failure "Forecast"
     - **Pre-holiday days are under-forecast.** On the confirm origins they score 12.1% WMAPE with
       −8.9% bias, against 4.5% on regular days. The Christmas rush (+50% in 2023) is the clearest
-      case ([Figure 11](forecast/experiments.md#where-it-still-struggles)).
+      case ([Figure 14](forecast/experiments.md#where-it-still-struggles)).
     - **Munich_1 is the hardest series** (10.1% WMAPE, +5.3% bias): a fast, uneven ramp-up with
       closed Sundays and less than three years of history.
     - **Only ten origins.** Seven tuning origins make ensemble weights and hyper-parameters easy

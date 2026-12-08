@@ -13,7 +13,7 @@ backtest windows, against the actual orders. Reproduce with `f2f optim study`.
 ![Deterministic vs stochastic staffing plans](../assets/figures/staffing-studies-light.png#only-light){ loading=lazy }
 ![Deterministic vs stochastic staffing plans](../assets/figures/staffing-studies-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
-**Figure 15.** Left: where the stochastic plan's out-of-sample saving comes from. It saves roster
+**Figure 18.** Left: where the stochastic plan's out-of-sample saving comes from. It saves roster
 cost and pays part of it back in overtime, temps and unmet hours. Middle: permanent headcount.
 Right: the saving out of sample and on the actual orders of the backtest windows.
 </figcaption>
@@ -43,7 +43,7 @@ changes the picture:
 ![When does planning for uncertainty pay?](../assets/figures/staffing-flexibility-light.png#only-light){ loading=lazy }
 ![When does planning for uncertainty pay?](../assets/figures/staffing-flexibility-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
-**Figure 16.** The value of the stochastic solution (left) and the permanent headcount of each
+**Figure 19.** The value of the stochastic solution (left) and the permanent headcount of each
 plan (right) as overtime and the temp pool are restricted. These numbers come from the documented
 output of `scripts/vss_sensitivity.py` (heavy re-solves), not from the database.
 </figcaption>
@@ -72,7 +72,7 @@ forecast depends on how much the operation can still adjust on the day.**
 ![A stochastic roster in practice](../assets/figures/daily-hours-light.png#only-light){ loading=lazy }
 ![A stochastic roster in practice](../assets/figures/daily-hours-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
-**Figure 17.** Prague_1, stochastic plan for the test period. Top: hours required, rostered and
+**Figure 20.** Prague_1, stochastic plan for the test period. Top: hours required, rostered and
 covered by overtime and temps (the axis starts at 1,800 hours). Bottom left: workers per weekly
 pattern and shift. Bottom right: permanent workers present per weekday.
 </figcaption>

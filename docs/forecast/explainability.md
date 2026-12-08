@@ -13,7 +13,7 @@ by the API and available to the agent (`get_feature_importance`).
 ![Feature importance of the tuned LightGBM](../assets/figures/feature-importance-light.png#only-light){ loading=lazy }
 ![Feature importance of the tuned LightGBM](../assets/figures/feature-importance-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
-**Figure 12.** Left: the 20 most important of 43 features of `r3_tuned_lightgbm:lightgbm_tuned`,
+**Figure 15.** Left: the 20 most important of 43 features of `r3_tuned_lightgbm:lightgbm_tuned`,
 coloured by family. Right: importance summed by family.
 </figcaption>
 </figure>
