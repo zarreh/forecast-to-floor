@@ -31,7 +31,7 @@ All tools are read-only and return compact JSON (at most 120 rows to the model).
 | Off-topic use of a public endpoint | **Scope guard** middleware: a short classifier call before the agent runs; off-topic questions get a fixed reply and use no tools (the verdict is never streamed). If the classifier errors, it fails open and the agent's own scope rules apply |
 | Runaway loops and cost | `ModelCallLimitMiddleware` (10 calls per run), `ToolCallLimitMiddleware` (12), per-IP rate limits (6 per minute, 60 per day) and a global daily budget (800 runs) |
 | SQL misuse | `run_sql` accepts only one `SELECT` over `core`, `forecast` and `optim` (parsed with sqlglot), blocks `pg_*` and other server functions, `SELECT INTO` and locks, caps `LIMIT` at 200, and runs in a read-only transaction with a 5-second timeout |
-| Prompt injection via the client | The server uses only the newest user message (text only, ≤ 1,000 characters); history, state and tools come from the server-side thread, never from the client |
+| Prompt injection via the client | The server uses only the newest user message (text only, ≤ 1,000 characters); history, state and tools come from the server-side thread, never from the client. The dashboard's page context is cut to one line of ≤ 600 characters, labelled as data in the prompt and kept out of the stored thread |
 | Made-up numbers | The system prompt requires every figure to come from a tool in the conversation, and the UI shows the tool results next to the answer |
 | Tool failures | A failing tool becomes an error message the model can react to, not a crashed run |
 | Concurrent writes to a thread | One running answer per thread; a second request gets HTTP 409 |

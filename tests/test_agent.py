@@ -2,10 +2,17 @@ import json
 from typing import Any
 
 import pytest
+from langchain.agents.middleware import ModelRequest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableLambda
 
-from forecast_to_floor.agent.graph import OUT_OF_SCOPE_REPLY, ScopeGuard
+from forecast_to_floor.agent.graph import (
+    OUT_OF_SCOPE_REPLY,
+    PAGE_CONTEXT_KEY,
+    PageContext,
+    ScopeGuard,
+)
 
 
 def _state(text: str) -> Any:
@@ -23,6 +30,37 @@ def test_scope_guard_blocks_out_of_scope_questions() -> None:
 def test_scope_guard_lets_project_questions_through() -> None:
     guard = ScopeGuard(FakeListChatModel(responses=["IN"]))
     assert guard.before_agent(_state("How did TFT do?"), runtime=None) is None
+
+
+def _prompt_seen(configurable: dict[str, Any]) -> str:
+    """Run the PageContext middleware inside a runnable (so it can read the config) and return
+    the system prompt the model would get."""
+    request = ModelRequest(
+        model=FakeListChatModel(responses=["ok"]),
+        messages=[HumanMessage("Why is this so high?")],
+        system_message=SystemMessage("BASE PROMPT"),
+    )
+    seen: list[str] = []
+
+    def handler(req: ModelRequest) -> Any:
+        seen.append(req.system_prompt or "")
+        return AIMessage("ok")
+
+    RunnableLambda(lambda _: PageContext().wrap_model_call(request, handler)).invoke(
+        None, config={"configurable": configurable}
+    )
+    return seen[0]
+
+
+def test_page_context_is_appended_to_the_system_prompt() -> None:
+    prompt = _prompt_seen({PAGE_CONTEXT_KEY: "Forecast page; warehouse: Munich_1"})
+    assert prompt.startswith("BASE PROMPT")
+    assert "the user is viewing Forecast page; warehouse: Munich_1." in prompt
+    assert "take every number from a tool call" in prompt
+
+
+def test_no_page_context_leaves_the_prompt_unchanged() -> None:
+    assert _prompt_seen({}) == "BASE PROMPT"
 
 
 @pytest.mark.db

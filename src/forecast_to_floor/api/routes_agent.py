@@ -2,21 +2,44 @@
 
 from __future__ import annotations
 
+import re
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
-from ag_ui.core import RunAgentInput, TextInputContent, UserMessage
+from ag_ui.core import Context, RunAgentInput, TextInputContent, UserMessage
 from ag_ui.encoder import EventEncoder
 from ag_ui_langgraph import LangGraphAgent
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from langchain_core.runnables import RunnableConfig
 
+from forecast_to_floor.agent.graph import PAGE_CONTEXT_KEY
 from forecast_to_floor.api.ratelimit import client_ip
 from forecast_to_floor.settings import get_settings
 
 router = APIRouter(prefix="/api")
+
+#: Limits on the dashboard context a client may attach (a hint for the model, not trusted input).
+MAX_CONTEXT_ITEMS = 4
+MAX_CONTEXT_ITEM_CHARS = 200
+MAX_CONTEXT_CHARS = 600
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
+
+
+def page_context(context: Sequence[Context] | None) -> str | None:
+    """One clean line describing what the user is viewing, from the AG-UI ``context`` items.
+
+    Control characters are collapsed to spaces and every part is length-capped, so a client can't
+    smuggle a long or multi-line instruction block into the system prompt.
+    """
+    parts: list[str] = []
+    for item in list(context or [])[:MAX_CONTEXT_ITEMS]:
+        value = " ".join(_CONTROL.sub(" ", str(item.value)).split())[:MAX_CONTEXT_ITEM_CHARS]
+        if value:
+            parts.append(value)
+    line = "; ".join(parts)[:MAX_CONTEXT_CHARS].strip()
+    return line or None
 
 
 def _question_text(question: UserMessage) -> str:
@@ -31,7 +54,8 @@ def _question_text(question: UserMessage) -> str:
 @router.post("/agent")
 async def run_agent(body: RunAgentInput, request: Request) -> StreamingResponse:
     """Stream one answer. Only the newest user message is used; history lives server-side in
-    the thread checkpoint, so a client cannot inject prior turns, tools or state."""
+    the thread checkpoint, so a client cannot inject prior turns, tools or state. The AG-UI
+    ``context`` (what the dashboard shows) is reduced to one capped line for this run only."""
     question = next((m for m in reversed(body.messages) if isinstance(m, UserMessage)), None)
     if question is None:
         raise HTTPException(422, "Send a user message.")
@@ -46,7 +70,10 @@ async def run_agent(body: RunAgentInput, request: Request) -> StreamingResponse:
         raise HTTPException(409, "This conversation is still answering; wait for it to finish.")
 
     graph = request.app.state.graph
-    config: RunnableConfig = {"configurable": {"thread_id": body.thread_id}, "recursion_limit": 40}
+    configurable: dict[str, Any] = {"thread_id": body.thread_id}
+    if ctx := page_context(body.context):
+        configurable[PAGE_CONTEXT_KEY] = ctx
+    config: RunnableConfig = {"configurable": configurable, "recursion_limit": 40}
     stored = {m.id for m in (await graph.aget_state(config)).values.get("messages", [])}
     msg_id = question.id if question.id not in stored else str(uuid.uuid4())
     clean = body.model_copy(

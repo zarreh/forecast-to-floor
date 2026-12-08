@@ -56,6 +56,7 @@ sequenceDiagram
 | Memory | Conversation threads in Postgres (`AsyncPostgresSaver`, `app` schema). No long-term memory |
 | Streaming | AG-UI events over SSE (`ag-ui-langgraph`), consumed by assistant-ui in the React app |
 | Prompt | A short system prompt (`agent/prompt.md`): what the project is, seven rules (every number from a tool, no arithmetic over rows, lead with the answer, stay in scope, report limits) |
+| Page context | The dashboard sends what the user is looking at (page and selection, e.g. *Forecast; warehouse: Munich_1*) in the AG-UI `context` field. The API reduces it to one capped line (≤ 4 items, ≤ 200 characters each, ≤ 600 in total, no control characters) and a middleware appends it to the system prompt **for that run only**, so it never enters the stored thread |
 | Terminology | Setup names are forgiving: `tft` or `lightgbm` resolves to its best run, so the model need not know experiment labels |
 
 ## Why this design
@@ -68,6 +69,10 @@ sequenceDiagram
   to an answer is built from the numbers the tool returned, never from the model's text.
 - **Server-side state.** The server keeps the thread; a client cannot inject history, tools or
   state ([Tools & guardrails](tools.md#guardrails)).
+- **Page context is a hint, not an input.** It lets *"why is this so high?"* resolve to the chart
+  on screen, but it is labelled as data in the prompt, never passed to a tool, and the rule that
+  every number comes from a tool call still applies. A client could write anything there, which is
+  no more than it could type into the question itself.
 
 <div class="grid cards" markdown>
 
