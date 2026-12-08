@@ -48,7 +48,8 @@ from forecast_to_floor.forecast.final import backtest_predictions
 from forecast_to_floor.forecast.uncertainty import ErrorModel, coverage, intervals
 from forecast_to_floor.settings import get_settings
 
-FINAL = "r4_ensembles:ens_gbm_tft_mean"
+FINAL = "r5_ensembles:r5_gbm_tft_both"
+R4_FINAL = "r4_ensembles:ens_gbm_tft_mean"
 LGB_TUNED = "r3_tuned_lightgbm:lightgbm_tuned"
 XGB_TUNED = "r3_tuned_xgboost:xgboost_tuned"
 LGB = "r1_families:lightgbm"
@@ -482,7 +483,8 @@ def _paired_bars(
 @figure("model-leaderboard")
 def model_leaderboard(th: Theme, d: Data) -> None:
     rows = [
-        ("Ensemble: LGB-t + XGB-t + TFT", FINAL),
+        ("Final ensemble (Round 5)", FINAL),
+        ("Round 4 ensemble: LGB-t + XGB-t + TFT", R4_FINAL),
         ("LightGBM, tuned", LGB_TUNED),
         ("XGBoost, tuned", XGB_TUNED),
         ("LightGBM", LGB),
@@ -492,7 +494,7 @@ def model_leaderboard(th: Theme, d: Data) -> None:
         ("Prophet", PROPHET),
     ]
     rows.sort(key=lambda r: d.run(r[1], "tuning")["wmape_mean"])
-    fig, ax = make_fig(4.6)
+    fig, ax = make_fig(4.9)
     _paired_bars(ax, th, d, rows, highlight=FINAL)
     ax.axvline(NAIVE_WMAPE, color=th.amber, linestyle=(0, (4, 3)), linewidth=1.0)
     ax.set_xlim(0, 0.125)
@@ -571,7 +573,8 @@ def ablations(th: Theme, d: Data) -> None:
 # --------------------------------------------------------------------------- 7. transfer
 @figure("tuning-transfer")
 def tuning_transfer(th: Theme, d: Data) -> None:
-    both = d.runs.pivot_table(index="label", columns="split", values="wmape_mean").dropna()
+    r1_to_r4 = d.runs[~d.runs["round"].str.startswith("r5")]
+    both = r1_to_r4.pivot_table(index="label", columns="split", values="wmape_mean").dropna()
     ref_t, ref_c = both.loc[LGB, "tuning"], both.loc[LGB, "confirm"]
     families = d.runs.drop_duplicates("label").set_index("label")["model_type"]
     fam_color = {
@@ -582,7 +585,7 @@ def tuning_transfer(th: Theme, d: Data) -> None:
         "r2_ablations:stride_7": "stride 7", "r2_ablations:target_raw": "raw target",
         "r2b_combinations:combo_l1": "combo L1", "r2b_combinations:combo_raw": "combo raw",
         LGB_TUNED: "LGB tuned", XGB_TUNED: "XGB tuned", XGB: "XGB",
-        TFT: "TFT", FINAL: "Final ensemble",
+        TFT: "TFT", R4_FINAL: "R4 ensemble",
         "r4_ensembles:ens_defaults_tuned_tft_mean": "5 GBMs + TFT",
         "r4_ensembles:ens_gbm_tuned_mean": "LGB-t + XGB-t",
     }  # fmt: skip
@@ -595,8 +598,8 @@ def tuning_transfer(th: Theme, d: Data) -> None:
         ax1.scatter(dx, dy, s=34, color=fam_color[str(families[label])], zorder=3, linewidth=0)
         if label in names:
             off = {"XGB tuned": (-5, 4), "LGB tuned": (6, 4), "stride 7": (-5, 3),
-                   "Final ensemble": (-6, -10), "LGB-t + XGB-t": (-5, 4),
-                   "5 GBMs + TFT": (6, -3)}.get(names[label], (5, 4))  # fmt: skip
+                   "R4 ensemble": (-6, -10), "LGB-t + XGB-t": (-5, 4),
+                   "5 GBMs + TFT": (6, -3), "TFT": (-7, -3)}.get(names[label], (5, 4))  # fmt: skip
             ax1.annotate(names[label], (dx, dy), xytext=off, textcoords="offset points",
                          fontsize=7.2, color=th.ink,
                          ha="right" if off[0] < 0 else "left")  # fmt: skip
@@ -633,7 +636,7 @@ def tuning_transfer(th: Theme, d: Data) -> None:
 @figure("ensembles")
 def ensembles(th: Theme, d: Data) -> None:
     rows = [
-        ("LGB-tuned + XGB-tuned + TFT · equal", FINAL),
+        ("LGB-tuned + XGB-tuned + TFT · equal", R4_FINAL),
         ("same three · optimised weights", "r4_ensembles:ens_gbm_tft_opt"),
         ("LGB-tuned + XGB-tuned · equal", "r4_ensembles:ens_gbm_tuned_mean"),
         ("5 GBMs (default + tuned) + TFT · equal", "r4_ensembles:ens_defaults_tuned_tft_mean"),
@@ -641,7 +644,7 @@ def ensembles(th: Theme, d: Data) -> None:
         ("Best single model: LightGBM", LGB),
     ]
     fig, ax = make_fig(3.9)
-    _paired_bars(ax, th, d, rows, highlight=FINAL)
+    _paired_bars(ax, th, d, rows, highlight=R4_FINAL)
     ax.set_xlim(0, 0.095)
     ax.legend(handles=[Patch(color=th.soft, label="Tuning origins (leave-one-origin-out)"),
                        Patch(color=th.primary, label="Confirm origins")],
@@ -691,6 +694,95 @@ def seed_noise(th: Theme, d: Data) -> None:
         "Up to 0.3 pp with identical settings, as large as most feature effects; averaged over "
         "seeds the pre-holiday features gain only about 0.04 pp",
         "Source: forecast.backtest_run (rounds r5_preholiday, r5_seeds)",
+    )  # fmt: skip
+
+
+# --------------------------------------------------------------------------- R5. young warehouses
+_REF_SEEDS = {"lgbm": ("r5_preholiday:lgbm_ref", "r5_seeds:lgbm_ref_s1"),
+              "xgb": ("r5_preholiday:xgb_ref", "r5_seeds:xgb_ref_s1")}  # fmt: skip
+YOUNG_ROWS = [
+    ("lgbm", "Reference (tuned)", None),
+    ("lgbm", "+ warehouse age", "r5_young_ablation:lgbm_age_only"),
+    ("lgbm", "+ 91-day trend", "r5_young_ablation:lgbm_trend_only"),
+    ("lgbm", "+ age and trend", "r5_young:lgbm_young_feats"),
+    ("lgbm", "+ age, trend, young recency 180 d", "r5_young:lgbm_young_feats_recency180"),
+    ("lgbm", "young recency 365 d only", "r5_young:lgbm_young_recency365"),
+    ("lgbm", "separate young-warehouse model", "r5_young:lgbm_young_separate"),
+    ("xgb", "Reference (tuned)", None),
+    ("xgb", "+ warehouse age", "r5_young_ablation:xgb_age_only"),
+    ("xgb", "+ 91-day trend", "r5_young_ablation:xgb_trend_only"),
+    ("xgb", "+ age and trend", "r5_young:xgb_young_feats"),
+    ("xgb", "young recency 180 d only", "r5_young:xgb_young_recency180"),
+    ("xgb", "separate young-warehouse model", "r5_young:xgb_young_separate"),
+]
+YOUNG_PICKS = {"r5_young_ablation:lgbm_trend_only", "r5_young:xgb_young_feats"}
+
+
+@figure("young-features")
+def young_features(th: Theme, d: Data) -> None:
+    fig, ax = make_fig(4.9)
+    style_ax(ax, th, grid="x")
+    fam = {"lgbm": th.blue, "xgb": th.teal}
+    y = np.arange(len(YOUNG_ROWS))[::-1].astype(float)
+    refs = {}
+    for yy, (family, _name, stem) in zip(y, YOUNG_ROWS, strict=True):
+        labels = _REF_SEEDS[family] if stem is None else (f"{stem}_s42", f"{stem}_s1")
+        vals = np.array([d.run(lab, "tuning")["wmape_mean"] for lab in labels]) * 100
+        mean = float(vals.mean())
+        if stem is None:
+            refs[family] = mean
+        pick = stem in YOUNG_PICKS
+        ax.hlines(yy, vals.min(), vals.max(), color=th.line, linewidth=5, zorder=1)
+        ax.scatter(vals, [yy] * 2, s=22, color=fam[family], alpha=0.6, zorder=3, linewidth=0)
+        ax.plot([mean] * 2, [yy - 0.3, yy + 0.3], color=th.primary if pick else th.ink,
+                linewidth=2.0 if pick else 1.4, zorder=5)  # fmt: skip
+        delta = "" if stem is None else f"  ({mean - refs[family]:+.2f} pp)"
+        ax.annotate(f"{mean:.2f}%{delta}", (1.01, yy), xycoords=("axes fraction", "data"),
+                    va="center", ha="left", fontsize=7.4, color=th.primary if pick else th.muted,
+                    fontweight="semibold" if pick else "normal",
+                    annotation_clip=False)  # fmt: skip
+    for family, x in refs.items():
+        rows = [yy for yy, r in zip(y, YOUNG_ROWS, strict=True) if r[0] == family]
+        ax.vlines(x, min(rows) - 0.45, max(rows) + 0.45, color=fam[family], linestyle=(0, (3, 3)),
+                  linewidth=0.9, zorder=0)  # fmt: skip
+    ax.axhline(y[6] - 0.5, color=th.line, linewidth=0.8)
+    ax.set_yticks(y, [r[1] for r in YOUNG_ROWS])
+    ax.set_xlim(4.95, 5.8)
+    ax.set_xlabel("Tuning WMAPE (%), seeds 42 and 1; bar = mean, dashed = reference mean")
+    ax.legend(handles=[Patch(color=th.blue, label="LightGBM"), Patch(color=th.teal, label="XGBoost"),
+                       Line2D([], [], color=th.primary, linewidth=2, label="Kept for Round 5")],
+              loc="lower left", bbox_to_anchor=(0, 1.0), ncol=3, borderaxespad=0.2)  # fmt: skip
+    finish(
+        fig, th, "young-features", "Round 5: features for young warehouses",
+        "A 91-day trend and the warehouse age help; shorter recency for young warehouses and a "
+        "separate model do not",
+        "Source: forecast.backtest_run (rounds r5_young, r5_young_ablation)",
+    )  # fmt: skip
+
+
+# --------------------------------------------------------------------------- R5. ensembles
+@figure("round5-ensembles")
+def round5_ensembles(th: Theme, d: Data) -> None:
+    rows = [
+        ("Final: R5 GBMs + both TFTs", FINAL),
+        ("R5 GBMs + holiday-aware TFT", "r5_ensembles:r5_gbm_tft5"),
+        ("R5 GBMs + Round 1 TFT", "r5_ensembles:r5_gbm_tft1"),
+        ("R4 GBMs + holiday-aware TFT", "r5_ensembles:r4_gbm_tft5"),
+        ("R5 members · optimised weights", "r5_ensembles:r5_all_opt"),
+        ("R5 GBMs only", "r5_ensembles:r5_gbm"),
+        ("Round 4 final ensemble", R4_FINAL),
+    ]
+    fig, ax = make_fig(4.3)
+    _paired_bars(ax, th, d, rows, highlight=FINAL)
+    ax.set_xlim(0, 0.075)
+    ax.legend(handles=[Patch(color=th.soft, label="Tuning origins (leave-one-origin-out)"),
+                       Patch(color=th.primary, label="Confirm origins")],
+              loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, borderaxespad=0.2)  # fmt: skip
+    finish(
+        fig, th, "round5-ensembles", "Round 5: ensembles of the improved members",
+        "Each family weighted 1/3 and split equally across its runs; tuning WMAPE falls from "
+        "5.30% to 4.90%",
+        "Source: forecast.backtest_run (rounds r4_ensembles, r5_ensembles)",
     )  # fmt: skip
 
 
@@ -752,7 +844,7 @@ def final_errors(th: Theme, d: Data) -> None:
     finish(
         fig, th, "final-errors", "Where the final ensemble errs",
         "WMAPE bars and bias diamonds; pre-holiday days and Munich_1 are the weak spots",
-        "Source: forecast.backtest_metric (r4_ensembles:ens_gbm_tft_mean)",
+        f"Source: forecast.backtest_metric ({FINAL})",
     )  # fmt: skip
 
 
