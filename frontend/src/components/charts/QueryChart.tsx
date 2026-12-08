@@ -106,7 +106,7 @@ function CartesianQuery({ chart, rows, height }: { chart: ChartSpec; rows: reado
       interval={0}
     />
   ) : (
-    <XAxis dataKey={x} {...AXIS} tickFormatter={tick} minTickGap={22} />
+    <XAxis dataKey={x} {...AXIS} tickFormatter={tick} minTickGap={bars ? 4 : 22} />
   );
   const valueAxis = horizontal ? (
     <XAxis type="number" {...AXIS} tickFormatter={(v: number) => fmt(keys[0]).short(v)} />

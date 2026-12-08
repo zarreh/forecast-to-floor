@@ -16,6 +16,7 @@ const TABS_AFTER: Route[] = ["/staffing"];
 const IN_MORE: Route[] = ["/models", "/data"];
 const MORE_HINT: Partial<Record<Route, string>> = { "/models": "Backtests and model comparison", "/data": "Warehouses and order history" };
 
+const REVEAL_DELAY_MS = 150;
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
 
 function Tab({ to }: { to: Route }) {
@@ -85,13 +86,23 @@ export function MobileTabBar() {
   const [more, setMore] = useState(false);
   const [typing, setTyping] = useState(false);
   useEffect(() => {
-    const onIn = (e: FocusEvent) => setTyping(isTyping(e.target));
-    const onOut = () => setTyping(false);
+    let reveal: number | undefined;
+    // Tapping Send moves focus off the composer on mousedown; showing the bar at once would move Send before the click lands.
+    const later = () => {
+      window.clearTimeout(reveal);
+      reveal = window.setTimeout(() => setTyping(false), REVEAL_DELAY_MS);
+    };
+    const onIn = (e: FocusEvent) => {
+      if (!isTyping(e.target)) return later();
+      window.clearTimeout(reveal);
+      setTyping(true);
+    };
     document.addEventListener("focusin", onIn);
-    document.addEventListener("focusout", onOut);
+    document.addEventListener("focusout", later);
     return () => {
+      window.clearTimeout(reveal);
       document.removeEventListener("focusin", onIn);
-      document.removeEventListener("focusout", onOut);
+      document.removeEventListener("focusout", later);
     };
   }, []);
   const askActive = route === ASK_AI.to;

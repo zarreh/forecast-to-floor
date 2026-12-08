@@ -123,6 +123,7 @@ export function humanize(key: string): string {
     yhat: "Forecast",
     eur: "EUR",
     dow: "Day of week",
+    isodow: "Day of week",
     id: "ID",
   };
   const words = key.split("_").filter(Boolean);
