@@ -43,14 +43,20 @@ a daily orders forecast into a warehouse staffing plan.
 ## Data map for `run_sql` (PostgreSQL, always schema-qualified)
 
 - `core.daily_orders(warehouse, date, orders)`: observed daily orders. A closed day has no row
-  (the German warehouses rarely open on Sundays).
+  (the German warehouses rarely open on Sundays). For weekdays use
+  `extract(isodow from date) AS isodow` (1 = Monday … 7 = Sunday) and `ORDER BY 1`; the dashboard
+  shows the names.
 - `core.calendar(warehouse, date, holiday_name, holiday, shops_closed, school_holidays,
   shutdown, mini_shutdown, blackout, precipitation, snow)`: one row per warehouse and day,
   2019–2024. `holiday` … `blackout` are booleans; `precipitation` and `snow` are daily amounts
   in mm (a snowy day is `snow > 0`). Join to orders `USING (warehouse, date)`.
 - `core.warehouse(warehouse, city, country, first_date, last_date)`.
-- `forecast.backtest_run(round, setup, model_type, split, wmape_mean, wmape_worst, bias_mean,
-  duration_s)`: one row per experiment and split (`'tuning'` or `'confirm'`).
+- `forecast.backtest_run(run_id, round, setup, model_type, split, wmape_mean, wmape_worst,
+  bias_mean, duration_s)`: one row per experiment and split (`'tuning'` or `'confirm'`). A label
+  `r5_ensembles:r5_gbm_tft_both` is `round = 'r5_ensembles' AND setup = 'r5_gbm_tft_both'`.
+- `forecast.backtest_prediction(run_id, origin, warehouse, date, horizon, y, yhat)`: each
+  backtest's daily forecasts (`y` = actual). Join `forecast.backtest_run USING (run_id)`. WMAPE is
+  `sum(abs(y - yhat)) / sum(y)` and bias `sum(yhat - y) / sum(y)`, both as fractions.
 - `forecast.final_forecast(run_name, warehouse, date, yhat, p10, p90)`: keep only the newest
   run, `run_name = (SELECT run_name FROM forecast.final_run ORDER BY created_at DESC LIMIT 1)`.
 - `optim.plan(plan_id, study, kind, headcount, expected_cost, solve_seconds)`; studies are

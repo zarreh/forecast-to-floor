@@ -38,18 +38,25 @@ shift). For `run_sql`, `forecast_to_floor.agent.charts` picks one from the shape
 | Only numeric columns | Scatter of the second against the first |
 | A label column, one row each | Bars, or diverging bars around 0 when the measure is a bias |
 | Two labels, one row per pair | Grouped bars when one label has at most 4 values, else a heatmap |
-| A date column, one row each | A line |
+| A date column (days or `YYYY-MM` months), one row each | A line, or bars when the rows are ordered by the measure rather than by date (a ranking such as the busiest days) |
 | Dates repeated per label | Up to 4 lines, then small multiples (up to 12), then a heatmap |
 | Anything else | No chart: the table |
 
 Numeric calendar columns (`year`, `month`, `dow`, `horizon`, …) and `*_id` columns count as labels,
-not measures. The model can ask for a chart (`line`, `bar`, `diverging`, `heatmap`, `multiples`,
+not measures; the dashboard names weekdays and months and sorts them in calendar order. The model can ask for a chart (`line`, `bar`, `diverging`, `heatmap`, `multiples`,
 `scatter`, `tiles`, or `table` for none). The request is drawn only if it fits the rows: the
 columns exist, the plotted columns are numeric, each x (and series) value is one row, and the
 series count fits the chart. Otherwise the picked chart is drawn and a `chart_note` tells the
 model why, listing the real columns, so a wrong column name never fails the call. The arguments
-are flat (`chart`, `x`, `y`, `series`) rather than a nested object, which small local models fill
-more reliably.
+are flat (`chart`, `x`, `y`, `series`) rather than a nested object, and `y` may be a single column
+name, because small local models fill those more reliably. A series that adds nothing (the same
+column as x) is dropped, so `y: [total_2022, total_2023]` becomes grouped bars.
+
+In the dashboard a charted result shows the chart, its rows (under the chart when there are six or
+fewer, behind *Show the rows* otherwise), the SQL behind an ad-hoc query, and an expand button
+that opens the chart and the table full screen. Bars pick out the largest value, WMAPE bars get an
+average line, a single line labels its peak and latest point, and a second measure on a very
+different scale gets its own axis.
 
 ## Guardrails { #guardrails }
 

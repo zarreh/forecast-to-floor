@@ -44,6 +44,23 @@ def test_pick_by_shape(rows: list[dict[str, object]], expected: dict[str, object
     assert pick(rows) == expected
 
 
+def test_pick_reads_year_months_as_time() -> None:
+    rows = [
+        {"month": f"2023-{m:02d}", "warehouse": w, "orders": 1.0}
+        for m in range(1, 7)
+        for w in WAREHOUSES[:3]
+    ]
+    assert pick(rows) == {"type": "line", "x": "month", "y": ["orders"], "series": "warehouse"}
+
+
+def test_pick_draws_a_ranking_over_dates_as_bars() -> None:
+    days = ["2023-12-23", "2023-12-22", "2022-12-23", "2023-12-21"]
+    busiest = [{"date": d, "orders": 18000.0 - i * 1000} for i, d in enumerate(days)]
+    assert pick(busiest) == {"type": "bar", "x": "date", "y": ["orders"]}
+    # Ordered by date, the same rows are a line.
+    assert pick(sorted(busiest, key=lambda r: str(r["date"])))["type"] == "line"
+
+
 def test_pick_splits_dated_rows_into_lines_multiples_or_heatmap() -> None:
     def rows(n_series: int) -> list[dict[str, object]]:
         names = [f"wh_{i}" for i in range(n_series)]
@@ -115,6 +132,14 @@ def test_fit_refuses_charts_that_hide_rows_or_overflow() -> None:
     assert note is not None and "has 9 values" in note
 
 
+def test_fit_drops_a_series_that_adds_nothing() -> None:
+    wide = [{"warehouse": w, "total_2022": 1.0, "total_2023": 2.0} for w in WAREHOUSES]
+    ys = ["total_2022", "total_2023"]
+    chart, note = fit("bar", wide, x="warehouse", y=ys, series="warehouse")
+    assert chart == {"type": "bar", "x": "warehouse", "y": ["total_2022", "total_2023"]}
+    assert note is None
+
+
 def test_fit_keeps_one_measure_per_series_and_scatter_allows_shared_x() -> None:
     rows = [{"d": d, "warehouse": w, "orders": 1.0, "n": 2} for d in _days(3) for w in ("a", "b")]
     chart, _ = fit("line", rows, x="d", y=["orders", "n"], series="warehouse")
@@ -141,6 +166,8 @@ def test_run_sql_returns_a_chart_spec() -> None:
     assert auto["title"] == "Average orders" and "chart_note" not in auto
     wrong = json.loads(tools["run_sql"].invoke({"query": query, "chart": "line", "x": "wh"}))
     assert wrong["chart"]["type"] == "bar" and "x column 'wh'" in wrong["chart_note"]
+    one_y = {"query": query, "chart": "bar", "x": "warehouse", "y": "avg_orders"}
+    assert json.loads(tools["run_sql"].invoke(one_y))["chart"]["y"] == ["avg_orders"]
     roster = json.loads(
         tools["get_roster"].invoke({"plan_id": "test_period:stochastic", "warehouse": "Prague_1"})
     )

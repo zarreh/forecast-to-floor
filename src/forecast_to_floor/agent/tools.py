@@ -317,7 +317,7 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         title: str = "",
         chart: Requested = "auto",
         x: str = "",
-        y: list[str] | None = None,
+        y: list[str] | str | None = None,
         series: str = "",
     ) -> str:
         """Run ONE read-only PostgreSQL SELECT over schema-qualified tables in core, forecast or
@@ -336,7 +336,9 @@ def build_tools(engine: Engine) -> list[BaseTool]:
             return _payload("error", message=f"Query rejected: {exc}")
         except Exception as exc:  # database errors go back to the model to fix its SQL
             return _payload("error", message=f"Query failed: {str(exc).splitlines()[0][:300]}")
-        spec, note = fit(chart, _records(df, MAX_ROWS), x, y, series)
+        # Small models often send one column as a plain string.
+        ys = [c.strip() for c in y.split(",")] if isinstance(y, str) else y
+        spec, note = fit(chart, _records(df, MAX_ROWS), x, ys, series)
         extra: dict[str, Any] = {"title": title.strip()[:120]} if title.strip() else {}
         if note:
             extra["chart_note"] = note

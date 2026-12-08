@@ -9,6 +9,7 @@ tested.
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 from typing import Any, Literal, Required, TypedDict
 
 ChartType = Literal["line", "bar", "diverging", "heatmap", "multiples", "scatter", "tiles"]
@@ -60,7 +61,8 @@ LABEL_COLUMNS = frozenset(
         "horizon_week",
     }
 )
-_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# Days ("2024-03-15", timestamps too) and months ("2024-03", as from to_char(date, 'YYYY-MM')).
+_DATE = re.compile(r"\d{4}-\d{2}(-\d{2}|$)")
 _SPLIT = {"line", "bar", "heatmap", "multiples", "scatter"}
 _NEEDS_SERIES = {"heatmap", "multiples"}
 
@@ -93,6 +95,20 @@ def _count(rows: list[Row], column: str) -> int:
     return len({str(r.get(column)) for r in rows})
 
 
+def _monotone(values: list[Any]) -> bool:
+    pairs = list(pairwise(values))
+    return all(a <= b for a, b in pairs) or all(a >= b for a, b in pairs)
+
+
+def ranked(rows: list[Row], measure: str, by: str) -> bool:
+    """Whether the rows are a ranking: ordered by the measure (as ``ORDER BY orders DESC``) but not
+    by ``by``, such as the busiest days. A line through them would join unrelated points."""
+    values = [r.get(measure) for r in rows]
+    if len(rows) < 3 or any(type(v) not in (int, float) for v in values) or len(set(values)) < 2:
+        return False
+    return _monotone(values) and not _monotone([str(r.get(by)) for r in rows])
+
+
 def _heatmap(rows: list[Row], x: str, series: str, measure: str) -> Chart | None:
     """A grid of ``x`` by ``series``, when each cell is one row and it fits on a screen."""
     fits = _count(rows, x) <= HEATMAP_COLUMNS and _count(rows, series) <= HEATMAP_ROWS
@@ -109,8 +125,9 @@ def pick(rows: list[Row]) -> Chart | None:
     - a label column, one row each: bars, or diverging bars for a bias;
     - two labels, one row each pair: grouped bars when one has at most ``LINE_SERIES`` values,
       else a heatmap;
-    - a date column: a line; repeated dates split it by a label, one row each, into a few lines,
-      small multiples or, past those, a heatmap.
+    - a date column: a line, or bars when the rows are ranked by the measure rather than by date;
+      repeated dates split it by a label, one row each, into a few lines, small multiples or,
+      past those, a heatmap.
 
     A shape no chart shows without hiding rows gets none: a table.
     """
@@ -141,7 +158,8 @@ def pick(rows: list[Row]) -> Chart | None:
             return Chart(type="bar", x=many, y=[measure], series=few)
         return _heatmap(rows, pair[1], pair[0], measure)
     if one_row_each(rows, time):
-        return Chart(type="line", x=time, y=[measure])
+        kind: ChartType = "bar" if ranked(rows, measure, time) else "line"
+        return Chart(type=kind, x=time, y=[measure])
     series = next((c for c in labels if one_row_each(rows, time, c)), None)
     if series is None:
         return None
@@ -199,8 +217,11 @@ def fit(
     picked = pick(rows)
     if kind == "auto":
         return picked, None
-    split = series if series and kind in _SPLIT else None
     columns = list(rows[0]) if rows else []
+    # A series that adds nothing (x already has one row each, or it is x itself) is dropped, so
+    # several y columns become grouped bars or lines instead.
+    useless = series == x or (x in columns and one_row_each(rows, x))
+    split = series if series and kind in _SPLIT and not useless else None
     wanted = [c for c in y or [] if c] or [
         c for c in columns if c not in (x, split) and is_measure(rows, c)
     ][:1]
