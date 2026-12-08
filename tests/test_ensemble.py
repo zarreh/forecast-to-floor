@@ -43,3 +43,13 @@ def test_leave_one_origin_out_never_uses_the_held_out_origin() -> None:
     first = wide["origin"] == wide["origin"].min()
     expected = ensemble.fit_weights(wide[~first], ["good", "bad"], "optimized")
     np.testing.assert_allclose(weights.iloc[0][["good", "bad"]].to_numpy(float), expected)
+
+
+def test_family_mean_gives_each_family_equal_weight() -> None:
+    wide = _wide().assign(good2=lambda d: d["good"])
+    w = ensemble.fit_weights(
+        wide, ["good", "good2", "bad"], "family_mean", families=["lgbm", "lgbm", "tft"]
+    )
+    assert w.tolist() == [0.25, 0.25, 0.5]
+    with pytest.raises(ValueError, match="family"):
+        ensemble.fit_weights(wide, ["good", "bad"], "family_mean")

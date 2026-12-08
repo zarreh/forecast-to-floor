@@ -160,7 +160,9 @@ def forecast_tune(
 def forecast_ensemble(
     name: Annotated[str, typer.Argument(help="Name of the ensemble setup")],
     member: Annotated[list[str], typer.Option(help="Member as round:setup (repeat)")],
-    method: Annotated[str, typer.Option(help="mean, inverse_wmape or optimized")] = "optimized",
+    method: Annotated[
+        str, typer.Option(help="mean, family_mean, inverse_wmape or optimized")
+    ] = "optimized",
     round_name: Annotated[str, typer.Option("--round")] = "r4_ensembles",
     mlflow: Annotated[bool, typer.Option(help="Log runs to MLflow")] = True,
 ) -> None:

@@ -17,7 +17,7 @@ import pandas as pd
 from scipy.optimize import minimize
 from sqlalchemy import Engine, text
 
-WeightMethod = Literal["mean", "inverse_wmape", "optimized"]
+WeightMethod = Literal["mean", "family_mean", "inverse_wmape", "optimized"]
 KEY_COLUMNS = ["origin", "split", "warehouse", "date", "horizon", "y"]
 
 
@@ -48,13 +48,21 @@ def _wmape(y: np.ndarray, yhat: np.ndarray) -> float:
     return float(np.abs(yhat - y).sum() / y.sum())
 
 
-def fit_weights(wide: pd.DataFrame, members: Sequence[str], method: WeightMethod) -> np.ndarray:
+def fit_weights(
+    wide: pd.DataFrame,
+    members: Sequence[str],
+    method: WeightMethod,
+    families: Sequence[str] | None = None,
+) -> np.ndarray:
     """Member weights for a method.
 
     Args:
         wide: Frame from :func:`load_members` with the actuals ``y``.
         members: ``round:setup`` labels.
-        method: ``mean``, ``inverse_wmape`` or ``optimized`` (SLSQP on the simplex).
+        method: ``mean``, ``family_mean`` (equal weight per model family, split equally
+            between the seeds/variants of a family), ``inverse_wmape`` or ``optimized``
+            (SLSQP on the simplex).
+        families: Model family of each member; required for ``family_mean``.
 
     Returns:
         Non-negative weights that sum to 1.
@@ -64,6 +72,12 @@ def fit_weights(wide: pd.DataFrame, members: Sequence[str], method: WeightMethod
     k = len(members)
     if method == "mean":
         return np.full(k, 1.0 / k, dtype=float)
+    if method == "family_mean":
+        if families is None or len(families) != k:
+            raise ValueError("family_mean needs one family per member")
+        fam = pd.Series(list(families))
+        per_family = 1.0 / fam.nunique()
+        return np.asarray(per_family / fam.map(fam.value_counts()).to_numpy(), dtype=float)
     if method == "inverse_wmape":
         inv = np.array([1.0 / _wmape(y, preds[:, i]) for i in range(k)], dtype=float)
         return np.asarray(inv / inv.sum(), dtype=float)
@@ -90,16 +104,33 @@ def combine(wide: pd.DataFrame, members: Sequence[str], weights: np.ndarray) -> 
 
 
 def leave_one_origin_out(
-    wide: pd.DataFrame, members: Sequence[str], method: WeightMethod
+    wide: pd.DataFrame,
+    members: Sequence[str],
+    method: WeightMethod,
+    families: Sequence[str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Out-of-origin ensemble predictions and the weights used for each origin."""
     parts, weight_rows = [], []
     for origin in sorted(wide["origin"].unique()):
         held = wide["origin"] == origin
-        w = fit_weights(wide[~held], members, method)
+        w = fit_weights(wide[~held], members, method, families)
         parts.append(combine(wide[held], members, w))
         weight_rows.append({"origin": origin, **dict(zip(members, w, strict=True))})
     return pd.concat(parts, ignore_index=True), pd.DataFrame(weight_rows)
+
+
+def member_families(engine: Engine, members: Sequence[str]) -> list[str]:
+    """Model type (``lightgbm``, ``xgboost``, ``tft`` ...) of each ``round:setup`` member."""
+    out = []
+    for member in members:
+        round_name, setup = member.split(":", 1)
+        sql = text(
+            "SELECT model_type FROM forecast.backtest_run "
+            "WHERE round = :r AND setup = :s AND split = 'tuning'"
+        )
+        with engine.connect() as conn:
+            out.append(str(conn.execute(sql, {"r": round_name, "s": setup}).scalar_one()))
+    return out
 
 
 def run_ensemble(
@@ -120,8 +151,9 @@ def run_ensemble(
     from forecast_to_floor.forecast.metrics import add_breakdown_columns
 
     tuning = load_members(engine, members, "tuning")
-    loo_pred, loo_weights = leave_one_origin_out(tuning, members, method)
-    final_w = fit_weights(tuning, members, method)
+    families = member_families(engine, members)
+    loo_pred, loo_weights = leave_one_origin_out(tuning, members, method, families)
+    final_w = fit_weights(tuning, members, method, families)
     spec = {
         "type": "ensemble",
         "members": list(members),
