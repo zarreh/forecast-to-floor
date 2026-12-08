@@ -2,6 +2,10 @@ import { CalendarClockIcon, InfoIcon, TrendingUpIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { TimeChart, type TimeRow } from "@/components/charts/TimeChart";
+import { AskButton } from "@/components/chat/AskButton";
+import { forecastPrompt } from "@/components/chat/askPrompts";
+import { promptText } from "@/components/chat/followUps";
+import { useAnalystView } from "@/components/chat/runtime";
 import { PageContainer } from "@/components/page";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/controls";
@@ -47,12 +51,12 @@ function TotalsTable({ rows, selected, onSelect }: { rows: Totals[]; selected: s
       <table className="w-full text-[13px]">
         <thead>
           <tr className="text-muted-foreground border-b text-[12px]">
-            <th className="px-3 py-2 text-left font-medium">Warehouse</th>
+            <th className="sticky-col px-3 py-2 text-left font-medium">Warehouse</th>
             <th className="px-3 py-2 text-right font-medium">Forecast total</th>
             <th className="px-3 py-2 text-right font-medium">P10 total</th>
             <th className="px-3 py-2 text-right font-medium">P90 total</th>
             <th className="px-3 py-2 text-right font-medium">Avg / day</th>
-            <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Days</th>
+            <th className="hidden px-3 py-2 text-right font-medium @xl/main:table-cell">Days</th>
           </tr>
         </thead>
         <tbody>
@@ -60,23 +64,23 @@ function TotalsTable({ rows, selected, onSelect }: { rows: Totals[]; selected: s
             <tr
               key={r.warehouse}
               onClick={() => onSelect(r.warehouse)}
-              className={cn("hover:bg-muted/60 cursor-pointer border-b", selected === r.warehouse && "bg-primary-soft/50")}
+              className={cn("hover:bg-muted/60 hover:[--row-bg:color-mix(in_srgb,var(--subtle)_60%,transparent)] cursor-pointer border-b", selected === r.warehouse && "bg-primary-soft/50 [--row-bg:color-mix(in_srgb,var(--color-primary-soft)_50%,transparent)]")}
             >
-              <td className="px-3 py-2 font-medium">{r.warehouse}</td>
+              <td className="sticky-col px-3 py-2 font-medium">{r.warehouse}</td>
               <td className="px-3 py-2 text-right tabular-nums">{int(r.yhat)}</td>
               <td className="text-muted-foreground px-3 py-2 text-right tabular-nums">{int(r.p10)}</td>
               <td className="text-muted-foreground px-3 py-2 text-right tabular-nums">{int(r.p90)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{int(r.yhat / r.days)}</td>
-              <td className="text-muted-foreground hidden px-3 py-2 text-right tabular-nums sm:table-cell">{r.days}</td>
+              <td className="text-muted-foreground hidden px-3 py-2 text-right tabular-nums @xl/main:table-cell">{r.days}</td>
             </tr>
           ))}
-          <tr className="bg-subtle font-semibold">
-            <td className="px-3 py-2">{all.warehouse}</td>
+          <tr className="bg-subtle font-semibold [--row-bg:var(--subtle)]">
+            <td className="sticky-col px-3 py-2">{all.warehouse}</td>
             <td className="px-3 py-2 text-right tabular-nums">{int(all.yhat)}</td>
             <td className="px-3 py-2 text-right tabular-nums">{int(all.p10)}</td>
             <td className="px-3 py-2 text-right tabular-nums">{int(all.p90)}</td>
             <td className="px-3 py-2 text-right tabular-nums">{all.days ? int(all.yhat / all.days) : "–"}</td>
-            <td className="hidden px-3 py-2 text-right tabular-nums sm:table-cell">{all.days}</td>
+            <td className="hidden px-3 py-2 text-right tabular-nums @xl/main:table-cell">{all.days}</td>
           </tr>
         </tbody>
       </table>
@@ -94,6 +98,7 @@ export function ForecastPage() {
   const forecast = useForecast(warehouse);
   const allForecast = useForecast();
   const run = overview.data?.final_run;
+  useAnalystView("Forecast", { warehouse });
 
   const rows = useMemo<TimeRow[]>(() => {
     const out: TimeRow[] = (actuals.data ?? []).map((a) => ({
@@ -137,7 +142,7 @@ export function ForecastPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4">
         <Kpi label={`Forecast orders · ${mine?.days ?? 61} days`} value={int(mine?.yhat)} pending={!mine ? "Final forecast pending" : undefined} loading={allForecast.loading} />
         <Kpi
           label="Forecast avg / day"
@@ -162,6 +167,7 @@ export function ForecastPage() {
           icon={<TrendingUpIcon />}
           title={`Daily orders · ${warehouse.replace("_", " ")}`}
           description={`Last ${HISTORY_DAYS} days of actuals, then the test-period forecast with its P10–P90 band.`}
+          actions={<AskButton prompt={forecastPrompt(warehouse)} />}
         />
         <CardBody className="space-y-3">
           {actuals.error ? (
@@ -197,6 +203,7 @@ export function ForecastPage() {
           icon={<CalendarClockIcon />}
           title="Test-period totals by warehouse"
           description="Sums of daily values, Mar 16 – May 15, 2024. Click a row to chart it."
+          actions={<AskButton prompt={promptText("f_highest") ?? ""} />}
         />
         <CardBody>
           {allForecast.error ? (

@@ -2,6 +2,9 @@ import { DatabaseIcon, LineChartIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { TimeChart } from "@/components/charts/TimeChart";
+import { AskButton } from "@/components/chat/AskButton";
+import { promptText } from "@/components/chat/followUps";
+import { useAnalystView } from "@/components/chat/runtime";
 import { PageContainer } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -48,6 +51,7 @@ export function DataPage() {
   const order = (wh.data ?? []).map((w) => w.warehouse);
   const series = (order.length ? order : weekly.warehouses).map((w, i) => ({ key: w, label: w, color: seriesColor(i) }));
   const extra = weekly.warehouses.filter((w) => !order.includes(w));
+  useAnalystView("Data");
 
   return (
     <PageContainer>
@@ -56,6 +60,7 @@ export function DataPage() {
           icon={<DatabaseIcon />}
           title="Warehouses"
           description="Rohlik Group e-grocery fulfilment centres in the Kaggle data. Average over the last 90 observed days."
+          actions={<AskButton prompt={promptText("d_busiest") ?? ""} />}
         />
         <CardBody>
           {wh.error ? (
@@ -67,18 +72,18 @@ export function DataPage() {
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className="text-muted-foreground border-b text-[12px]">
-                    <th className="px-3 py-2 text-left font-medium">Warehouse</th>
+                    <th className="sticky-col px-3 py-2 text-left font-medium">Warehouse</th>
                     <th className="px-3 py-2 text-left font-medium">City</th>
                     <th className="px-3 py-2 text-left font-medium">Country</th>
-                    <th className="hidden px-3 py-2 text-left font-medium md:table-cell">History</th>
+                    <th className="hidden px-3 py-2 text-left font-medium @2xl/main:table-cell">History</th>
                     <th className="px-3 py-2 text-right font-medium">Days</th>
                     <th className="px-3 py-2 text-right font-medium">Avg orders / day</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(wh.data ?? []).map((w, i) => (
-                    <tr key={w.warehouse} className="hover:bg-muted/50 border-b last:border-0">
-                      <td className="px-3 py-2 font-medium">
+                    <tr key={w.warehouse} className="hover:bg-muted/50 hover:[--row-bg:color-mix(in_srgb,var(--subtle)_60%,transparent)] border-b last:border-0">
+                      <td className="sticky-col px-3 py-2 font-medium">
                         <span className="inline-flex items-center gap-2">
                           <span className="size-2 rounded-full" style={{ background: seriesColor(i) }} />
                           {w.warehouse}
@@ -88,7 +93,7 @@ export function DataPage() {
                       <td className="px-3 py-2">
                         <Badge title={COUNTRY[w.country]}>{w.country}</Badge>
                       </td>
-                      <td className="text-muted-foreground hidden px-3 py-2 md:table-cell">
+                      <td className="text-muted-foreground hidden px-3 py-2 @2xl/main:table-cell">
                         {date(w.first_date)} – {date(w.last_date)}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">{int(w.n_days)}</td>
@@ -107,6 +112,7 @@ export function DataPage() {
           icon={<LineChartIcon />}
           title="Weekly orders by warehouse"
           description="Average orders per open day, by week (Monday start). Munich opened in July 2021, Frankfurt in February 2022."
+          actions={<AskButton prompt={promptText("d_weekday") ?? ""} />}
         />
         <CardBody>
           {actuals.error ? (

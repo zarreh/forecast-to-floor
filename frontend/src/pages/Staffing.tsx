@@ -15,6 +15,10 @@ import {
 import { useMemo, useState } from "react";
 
 import { DailyHoursChart, type DailyHours } from "@/components/charts/DailyHoursChart";
+import { AskButton } from "@/components/chat/AskButton";
+import { rosterPrompt, whatIfPrompt } from "@/components/chat/askPrompts";
+import { promptText } from "@/components/chat/followUps";
+import { useAnalystView } from "@/components/chat/runtime";
 import { PageContainer } from "@/components/page";
 import { CostBars, type CostRow } from "@/components/staffing/CostBars";
 import { WhatIfResultView } from "@/components/staffing/WhatIfResultView";
@@ -161,9 +165,9 @@ function RosterHeatmap({ rows }: { rows: readonly RosterRow[] }) {
   return (
     <div className="max-h-[420px] overflow-auto rounded-lg border">
       <table className="w-full text-[13px]">
-        <thead className="bg-subtle text-muted-foreground sticky top-0 text-[12px]">
+        <thead className="bg-subtle text-muted-foreground sticky top-0 z-10 text-[12px] [--sticky-bg:var(--subtle)]">
           <tr className="border-b">
-            <th className="px-3 py-2 text-left font-medium">Pattern (days worked)</th>
+            <th className="sticky-col px-3 py-2 text-left font-medium">Pattern (days worked)</th>
             {SHIFTS.map((s) => (
               <th key={s} className="px-3 py-2 text-center font-medium">
                 {humanize(s)}
@@ -174,7 +178,7 @@ function RosterHeatmap({ rows }: { rows: readonly RosterRow[] }) {
         <tbody>
           {patterns.map((p) => (
             <tr key={p} className="border-b last:border-0">
-              <td className="px-3 py-1.5">
+              <td className="sticky-col px-3 py-1.5">
                 <div className="flex items-center gap-2.5">
                   <Week pattern={p} />
                   <span className="text-muted-foreground font-mono text-[11px]">{p}</span>
@@ -195,8 +199,8 @@ function RosterHeatmap({ rows }: { rows: readonly RosterRow[] }) {
               })}
             </tr>
           ))}
-          <tr className="bg-subtle font-semibold">
-            <td className="px-3 py-2">Total workers</td>
+          <tr className="bg-subtle font-semibold [--row-bg:var(--subtle)]">
+            <td className="sticky-col px-3 py-2">Total workers</td>
             {SHIFTS.map((s) => (
               <td key={s} className="px-3 py-2 text-center tabular-nums">
                 {totals[s]}
@@ -224,6 +228,7 @@ function PlanDetail({ plans }: { plans: Plan[] }) {
     () => (roster.data ?? []).filter((r) => r.warehouse === current && (shift === "all" || r.shift === shift)),
     [roster.data, current, shift],
   );
+  useAnalystView("Staffing", { plan: kind, warehouse: current, shift: shift === "all" ? "all shifts" : shift }, "plan detail");
   const sums = days.reduce(
     (a, d) => ({ req: a.req + d.required, ot: a.ot + d.overtime, temp: a.temp + d.temp, unmet: a.unmet + d.unmet }),
     { req: 0, ot: 0, temp: 0, unmet: 0 },
@@ -255,6 +260,7 @@ function PlanDetail({ plans }: { plans: Plan[] }) {
               onChange={setShift}
               options={[{ value: "all", label: "All shifts" }, ...SHIFTS.map((s) => ({ value: s, label: humanize(s) }))]}
             />
+            <AskButton prompt={rosterPrompt(kind, current)} />
           </>
         }
       />
@@ -336,6 +342,7 @@ function WhatIf() {
   const [error, setError] = useState<unknown>(null);
   const [running, setRunning] = useState(false);
   const changed = PARAMS.filter((p) => Math.abs(values[p.key] - p.def) > 1e-9);
+  const question = whatIfPrompt(warehouses, changed.map((p) => ({ key: p.key, value: values[p.key] })));
 
   const run = async () => {
     setRunning(true);
@@ -360,9 +367,10 @@ function WhatIf() {
         icon={<SlidersHorizontalIcon />}
         title="What-if re-plan"
         description="Change bounded assumptions and re-solve the (deterministic) plan for the test period, against the baseline plan from the same forecast."
+        actions={<AskButton prompt={question} label="Ask AI to run it" />}
       />
       <CardBody>
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <div className="grid gap-6 @5xl/main:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
           <div className="space-y-5">
             <div className="space-y-2">
               <p className="text-[13px] font-medium">Warehouses</p>
@@ -442,6 +450,7 @@ function WhatIf() {
 }
 
 export function StaffingPage() {
+  useAnalystView("Staffing");
   const plans = usePlans();
   const evals = useEvaluations();
   const has = (plans.data?.length ?? 0) > 0;
@@ -489,6 +498,7 @@ export function StaffingPage() {
               icon={<WalletIcon />}
               title="Cost components"
               description="Roster, overtime, temps and the penalty for unmet hours, per plan, evaluated on forecast scenarios and on actual demand."
+              actions={<AskButton prompt={promptText("s_backtests") ?? ""} />}
             />
             <CardBody>
               {evals.loading ? (

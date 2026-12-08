@@ -14,7 +14,7 @@ function tone(delta: number): "good" | "bad" | "neutral" {
 /** Baseline vs scenario: cost, headcount, cost per order and the cost components side by side. */
 export function WhatIfResultView({ result, compact = false }: { result: WhatIfResult; compact?: boolean }) {
   const { baseline: b, scenario: s, delta: d } = result;
-  const grid = compact ? "grid-cols-2" : "grid-cols-2 xl:grid-cols-4";
+  const grid = compact ? "grid-cols-2" : "grid-cols-2 @5xl/main:grid-cols-4";
   return (
     <div className="space-y-4">
       <div className={`grid gap-3 ${grid}`}>
