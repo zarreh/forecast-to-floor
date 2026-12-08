@@ -1,8 +1,8 @@
 """Final forecast for the Kaggle test period and its (late) submission.
 
-The selected setup (a single ``round:setup`` or an ensemble stored in ``r4_ensembles``) is
-refitted on all history up to 2024-03-15 and forecasts the 397 test rows. Prediction bands come
-from the error model fitted on the same setup's backtests.
+The selected setup (a single ``round:setup`` or a stored ensemble such as
+``r5_ensembles:r5_gbm_tft_both``) is refitted on all history up to 2024-03-15 and forecasts the
+397 test rows. Prediction bands come from the error model fitted on the same setup's backtests.
 """
 
 from __future__ import annotations

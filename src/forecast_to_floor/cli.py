@@ -190,7 +190,7 @@ def forecast_ensemble(
 
 @forecast_app.command("final")
 def forecast_final(
-    setup: Annotated[str, typer.Argument(help="round:setup (single model or r4_ensembles:<name>)")],
+    setup: Annotated[str, typer.Argument(help="round:setup of a single model or an ensemble")],
     run_name: Annotated[str, typer.Option(help="Name of the final run")] = "final",
 ) -> None:
     """Refit the selected setup on all history and forecast the Kaggle test period."""
@@ -205,7 +205,9 @@ def forecast_final(
 
 @forecast_app.command("submit")
 def forecast_submit(
-    run_name: Annotated[str, typer.Option(help="Final run to submit")] = "final",
+    run_name: Annotated[
+        str | None, typer.Option(help="Final run to submit (default: the latest)")
+    ] = None,
     public: Annotated[float | None, typer.Option(help="Record a known public MAPE instead")] = None,
     private: Annotated[
         float | None, typer.Option(help="Record a known private MAPE instead")
@@ -214,8 +216,14 @@ def forecast_submit(
     """Late-submit to Kaggle and store the score (or record scores from a manual upload)."""
     from forecast_to_floor.db.engine import get_engine
     from forecast_to_floor.forecast.final import record_kaggle_score, submit_to_kaggle
+    from forecast_to_floor.repository import final_run
 
     engine = get_engine()
+    if run_name is None:
+        latest = final_run(engine)
+        if latest is None:
+            raise typer.BadParameter("No final run stored; run `f2f forecast final` first.")
+        run_name = str(latest["run_name"])
     if public is not None or private is not None:
         record_kaggle_score(engine, run_name, public, private)
         typer.echo(f"Recorded public={public} private={private}")
