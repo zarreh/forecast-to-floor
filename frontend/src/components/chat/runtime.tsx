@@ -8,12 +8,15 @@ import {
   useAuiState,
 } from "@assistant-ui/react";
 import { fromAgUiMessages, useAgUiRuntime } from "@assistant-ui/react-ag-ui";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
+import { useRouter } from "@/lib/router";
+import { MD, useMediaQuery } from "@/lib/useMediaQuery";
 
 import { toWireMessages } from "./history";
+import { contextItems, type Selection, type ViewEntry } from "./pageContext";
 
 const THREAD_KEY = "f2f-thread-id";
 const OPEN_KEY = "f2f-chat-open";
@@ -84,21 +87,49 @@ export function runErrorMessage(e: unknown): { title: string; body?: string } {
 }
 
 interface ChatContextValue {
+  /** The side panel (tablet and desktop pages; the Ask AI page and phones host the chat in the page instead). */
   open: boolean;
   setOpen: (open: boolean) => void;
   threadId: string;
   newChat: () => void;
-  /** Open the panel and send a question (refused while an answer is running). */
+  /** Show the analyst and send a question (refused while an answer is running). */
   ask: (question: string) => void;
+  /** Show the analyst where it lives on this screen and focus the composer. */
+  openAnalyst: () => void;
   running: boolean;
+  /** Bumped to ask the composer to take focus. */
+  focusTick: number;
+  /** The prompt gallery sheet (phones and narrow windows on the Ask AI page). */
+  galleryOpen: boolean;
+  setGalleryOpen: (open: boolean) => void;
+  panelHost: HTMLElement | null;
+  setPanelHost: (el: HTMLElement | null) => void;
+  pageHost: HTMLElement | null;
+  setPageHost: (el: HTMLElement | null) => void;
+  /** What the user is looking at, as published by pages with useAnalystView. */
+  view: readonly ViewEntry[];
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
+const PublishContext = createContext<(id: string, entry: ViewEntry | null) => void>(() => {});
+const ViewRefContext = createContext<{ current: ViewEntry[] }>({ current: [] });
 
 export function useChat(): ChatContextValue {
   const ctx = useContext(ChatContext);
   if (!ctx) throw new Error("useChat outside ChatProvider");
   return ctx;
+}
+
+/** Publish what this page or card shows, so the analyst can resolve "this" and "here". Removed on unmount. */
+export function useAnalystView(page: string, selection?: Selection, label?: string): void {
+  const publish = useContext(PublishContext);
+  const id = useId();
+  const key = JSON.stringify([page, label ?? null, selection ?? null]);
+  useEffect(() => {
+    const [p, l, s] = JSON.parse(key) as [string, string | null, Selection | null];
+    publish(id, { page: p, label: l ?? undefined, selection: s ?? undefined });
+    return () => publish(id, null);
+  }, [publish, id, key]);
 }
 
 /** Connects the app (outside the keyed runtime) with the runtime: questions in, running state out. */
@@ -154,6 +185,7 @@ export function ChatRuntime({ children }: { children: ReactNode }) {
 
 function Runtime({ threadId, children }: { threadId: string; children: ReactNode }) {
   const toast = useToast();
+  const view = useContext(ViewRefContext);
   const agent = useMemo(() => new HttpAgent({ url: "/api/agent", threadId, headers: { Accept: "text/event-stream" } }), [threadId]);
   const history = useMemo(() => historyAdapter(threadId), [threadId]);
   const runtime = useAgUiRuntime({
@@ -161,6 +193,8 @@ function Runtime({ threadId, children }: { threadId: string; children: ReactNode
     ...JOIN,
     joinStrategy: "concat-content",
     adapters: { history },
+    // Read when each run starts, so a question carries the view it was asked from.
+    getRunContext: () => contextItems(view.current),
     onError: (e) => {
       console.error(e);
       toast({ tone: "error", ...runErrorMessage(e) });
@@ -169,10 +203,20 @@ function Runtime({ threadId, children }: { threadId: string; children: ReactNode
   return <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>;
 }
 
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+
 export function ChatProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
+  const { route, navigate } = useRouter();
+  const wide = useMediaQuery(MD);
   const [threadId, setThreadId] = useState(storedThreadId);
   const [running, setRunning] = useState(false);
+  const [focusTick, setFocusTick] = useState(0);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [panelHost, setPanelHost] = useState<HTMLElement | null>(null);
+  const [pageHost, setPageHost] = useState<HTMLElement | null>(null);
+  const [views, setViews] = useState<ReadonlyMap<string, ViewEntry>>(() => new Map());
   const [open, setOpenState] = useState(() => {
     try {
       return localStorage.getItem(OPEN_KEY) === "1";
@@ -193,24 +237,85 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setRunning(false);
     setThreadId(newId());
   }, []);
+
+  const publish = useCallback((id: string, entry: ViewEntry | null) => {
+    setViews((prev) => {
+      const next = new Map(prev);
+      if (entry) next.set(id, entry);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  // Page-wide entries first (child effects publish before their page's).
+  const view = useMemo(() => [...views.values()].sort((a, b) => Number(!!a.label) - Number(!!b.label)), [views]);
+  const viewRef = useRef<ViewEntry[]>([]);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+
+  /** Phones get the full-screen Ask AI page (so Back works); wider screens the side panel, unless already on the page. */
+  const reveal = useCallback(() => {
+    if (!wide) {
+      if (route !== "/analyst") navigate("/analyst");
+    } else if (route !== "/analyst") setOpen(true);
+  }, [wide, route, navigate, setOpen]);
   const ask = useCallback(
     (question: string) => {
-      setOpen(true);
+      reveal();
       if (running) {
         toast({ tone: "info", title: "The analyst is still answering", body: "Try again when the current answer is done." });
         return;
       }
+      setGalleryOpen(false);
       bridge.push(question);
     },
-    [bridge, running, setOpen, toast],
+    [bridge, running, reveal, toast],
   );
+  const openAnalyst = useCallback(() => {
+    reveal();
+    setFocusTick((t) => t + 1);
+  }, [reveal]);
+
+  // Ctrl/Cmd+K anywhere, or "/" outside a text field, opens the analyst.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const combo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k";
+      const slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target);
+      if (!combo && !slash) return;
+      e.preventDefault();
+      openAnalyst();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openAnalyst]);
+
   const value = useMemo(
-    () => ({ open, setOpen, threadId, newChat, ask, running }),
-    [open, setOpen, threadId, newChat, ask, running],
+    () => ({
+      open,
+      setOpen,
+      threadId,
+      newChat,
+      ask,
+      openAnalyst,
+      running,
+      focusTick,
+      galleryOpen,
+      setGalleryOpen,
+      panelHost,
+      setPanelHost,
+      pageHost,
+      setPageHost,
+      view,
+    }),
+    [open, setOpen, threadId, newChat, ask, openAnalyst, running, focusTick, galleryOpen, panelHost, pageHost, view],
   );
   return (
     <ChatContext.Provider value={value}>
-      <BridgeContext.Provider value={bridge}>{children}</BridgeContext.Provider>
+      <PublishContext.Provider value={publish}>
+        <ViewRefContext.Provider value={viewRef}>
+          <BridgeContext.Provider value={bridge}>{children}</BridgeContext.Provider>
+        </ViewRefContext.Provider>
+      </PublishContext.Provider>
     </ChatContext.Provider>
   );
 }

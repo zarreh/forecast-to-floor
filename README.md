@@ -15,7 +15,8 @@ The project has three parts:
 2. **Optimize:** a staff-scheduling MILP (Pyomo + HiGHS) that turns the forecast, and its
    uncertainty, into a roster with overtime and temp-worker decisions.
 3. **Explain:** a LangGraph agent and a React dashboard to explore forecasts, model comparisons
-   and staffing what-ifs.
+   and staffing what-ifs. The agent has its own page with a gallery of tested prompts (half of
+   them answer things no dashboard page shows), sees the page you are on, and works on phones.
 
 ## Results at a glance
 

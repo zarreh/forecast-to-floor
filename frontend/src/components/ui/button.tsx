@@ -13,11 +13,12 @@ const VARIANTS: Record<Variant, string> = {
   danger: "bg-danger text-white hover:bg-danger/90",
 };
 
+/** Phones get 40 px touch targets; from `md` up the compact desktop sizes. */
 const SIZES: Record<Size, string> = {
-  sm: "h-8 gap-1.5 rounded-md px-2.5 text-[13px]",
-  md: "h-9 gap-2 rounded-md px-3.5 text-sm",
-  icon: "size-9 rounded-md",
-  "icon-sm": "size-8 rounded-md",
+  sm: "h-10 gap-1.5 rounded-md px-2.5 text-[13px] md:h-8",
+  md: "h-10 gap-2 rounded-md px-3.5 text-sm md:h-9",
+  icon: "size-10 rounded-md md:size-9",
+  "icon-sm": "size-10 rounded-md md:size-8",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

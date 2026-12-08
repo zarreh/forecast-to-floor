@@ -140,6 +140,8 @@
   --color-warning-soft: var(--amber-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-info: var(--blue);
+  --color-info-soft: var(--blue-soft);
   --color-border: var(--line);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
@@ -175,6 +177,17 @@
   }
   ::selection {
     background: color-mix(in srgb, var(--primary) 18%, transparent);
+  }
+}
+
+@layer components {
+  /* Wide tables on narrow screens: this column stays put while the rest scrolls. It paints its own background, so rows
+     pass their tint in --row-bg and header groups their surface in --sticky-bg. */
+  .sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: linear-gradient(var(--row-bg, transparent), var(--row-bg, transparent)), var(--sticky-bg, var(--card));
   }
 }
 

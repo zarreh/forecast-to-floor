@@ -1,7 +1,7 @@
 import { type AnchorHTMLAttributes, createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
-/** A tiny pathname router: five static pages don't need a routing library. */
-export const ROUTES = ["/", "/forecast", "/models", "/staffing", "/data"] as const;
+/** A tiny pathname router: six static pages don't need a routing library. */
+export const ROUTES = ["/", "/analyst", "/forecast", "/models", "/staffing", "/data"] as const;
 export type Route = (typeof ROUTES)[number];
 
 const normalize = (path: string): Route => {

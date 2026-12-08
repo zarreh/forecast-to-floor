@@ -1,10 +1,12 @@
-import { ChatPanel } from "@/components/chat/ChatPanel";
+import { ChatHost, ChatPanel } from "@/components/chat/ChatPanel";
 import { ChatProvider } from "@/components/chat/runtime";
-import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
+import { MobileTabBar } from "@/components/layout/MobileTabBar";
+import { Sidebar } from "@/components/layout/Sidebar";
 import { ToastProvider } from "@/components/ui/toast";
 import { RouterProvider, useRouter } from "@/lib/router";
 import { ThemeProvider } from "@/lib/theme";
+import { AnalystPage } from "@/pages/Analyst";
 import { DataPage } from "@/pages/Data";
 import { ForecastPage } from "@/pages/Forecast";
 import { ModelLabPage } from "@/pages/ModelLab";
@@ -14,6 +16,8 @@ import { StaffingPage } from "@/pages/Staffing";
 function Page() {
   const { route } = useRouter();
   switch (route) {
+    case "/analyst":
+      return <AnalystPage />;
     case "/forecast":
       return <ForecastPage />;
     case "/models":
@@ -33,11 +37,14 @@ function Shell() {
       <Header />
       <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <main id="main" className="bg-background min-w-0 flex-1 overflow-y-auto">
+        {/* A named container: page grids follow the space left beside the (resizable) analyst, not the viewport. */}
+        <main id="main" className="bg-background @container/main min-w-0 flex-1 overflow-y-auto">
           <Page />
         </main>
         <ChatPanel />
       </div>
+      <MobileTabBar />
+      <ChatHost />
     </div>
   );
 }

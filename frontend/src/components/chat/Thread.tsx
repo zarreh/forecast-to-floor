@@ -8,57 +8,22 @@ import {
   useAui,
   useAuiState,
 } from "@assistant-ui/react";
-import {
-  ArrowDownIcon,
-  ArrowRightIcon,
-  ArrowUpIcon,
-  BrainCircuitIcon,
-  DatabaseIcon,
-  type LucideIcon,
-  SquareIcon,
-  TrendingUpIcon,
-  TriangleAlertIcon,
-  UsersIcon,
-} from "lucide-react";
-import { useMemo } from "react";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CornerDownRightIcon, EyeIcon, SparklesIcon, SquareIcon, TriangleAlertIcon } from "lucide-react";
+import { type RefObject, useEffect, useMemo, useRef } from "react";
 
-import { LogoMark } from "@/components/layout/Logo";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRouter } from "@/lib/router";
 import { cn } from "@/lib/utils";
 
+import { followUps } from "./followUps";
 import { MarkdownText } from "./MarkdownText";
+import { contextSummary } from "./pageContext";
+import { PromptButton } from "./PromptButton";
+import { PROMPTS, promptsFor } from "./prompts";
+import { useChat } from "./runtime";
 import { Step, Steps } from "./Steps";
 import { ToolVisual } from "./ToolVisual";
 import { toVisual, type Visual } from "./toolVisual";
-
-export const TOPICS: { title: string; Icon: LucideIcon; questions: string[] }[] = [
-  {
-    title: "Forecasts",
-    Icon: TrendingUpIcon,
-    questions: ["What does the forecast look like for Munich?", "Which warehouse has the highest forecast in the test period?"],
-  },
-  {
-    title: "Model comparison",
-    Icon: BrainCircuitIcon,
-    questions: ["Which model family won the backtests?", "How do LightGBM and TFT compare on holidays?"],
-  },
-  {
-    title: "Staffing",
-    Icon: UsersIcon,
-    questions: [
-      "What happens to staffing cost if demand is 10% higher in Prague?",
-      "Is the stochastic staffing plan cheaper than the deterministic one?",
-    ],
-  },
-  {
-    title: "Explore the data",
-    Icon: DatabaseIcon,
-    questions: ["How have daily orders in Prague trended over the last 90 days?", "Which warehouses are open on Sundays?"],
-  },
-];
-
-/** One question per topic, for the Overview's quick-ask list. */
-export const SUGGESTED_QUESTIONS = TOPICS.map((t) => t.questions[0] as string);
 
 const isNewChat = (s: AssistantState) => s.thread.messages.length === 0 && !s.thread.isLoading;
 const isHistoryLoading = (s: AssistantState) => s.thread.messages.length === 0 && s.thread.isLoading;
@@ -67,46 +32,41 @@ const toSteps = groupPartByType({ "tool-call": ["group-steps"] });
 
 function Welcome() {
   const aui = useAui();
+  const { route, navigate } = useRouter();
+  const { setGalleryOpen } = useChat();
+  const prompts = promptsFor(route);
+  const onPage = route === "/analyst";
   return (
-    <div className="animate-fade-in-up flex flex-col gap-3 py-4">
+    <div className="animate-fade-in-up mx-auto flex w-full max-w-3xl flex-col gap-4 py-5">
       <div className="flex flex-col items-center text-center">
-        <LogoMark className="mb-2 size-10" />
-        <h2 className="text-lg font-semibold tracking-tight">Floor Analyst</h2>
-        <p className="text-muted-foreground mt-1 text-[12.5px] leading-relaxed">
-          Ask about orders, backtests, the forecast or staffing plans. Every number comes from a tool call on the project
-          database, shown as a chart or table.
+        <span className="bg-primary-soft text-brand mb-3 grid size-11 place-items-center rounded-2xl">
+          <SparklesIcon className="size-5" />
+        </span>
+        <h2 className="text-lg font-semibold tracking-tight">Ask the Floor Analyst</h2>
+        <p className="text-muted-foreground mt-1 max-w-md text-[13px] leading-relaxed">
+          An AI agent that answers with tool calls on the project database: charts, tables, read-only SQL and live
+          staffing re-plans. Try a question the dashboard doesn&apos;t show.
         </p>
       </div>
-      <div className="flex flex-col gap-2">
-        {TOPICS.map(({ title, Icon, questions }) => (
-          <section key={title} className="bg-card shadow-card rounded-xl border p-2">
-            <h3 className="mb-1 flex items-center gap-2 px-1.5 pt-0.5 text-[13px] font-semibold">
-              <span className="bg-primary/10 text-brand grid size-6 place-items-center rounded-md">
-                <Icon className="size-3.5" />
-              </span>
-              {title}
-            </h3>
-            {questions.map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => aui.thread().append(q)}
-                className="hover:bg-accent group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-start text-[12.5px] transition-colors"
-              >
-                {q}
-                <ArrowRightIcon className="text-muted-foreground size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-              </button>
-            ))}
-          </section>
+      <div className="flex flex-col gap-1.5">
+        {prompts.map((p) => (
+          <PromptButton key={p.id} prompt={p} onClick={() => aui.thread().append(p.text)} />
         ))}
       </div>
+      <button
+        type="button"
+        onClick={() => (onPage ? setGalleryOpen(true) : navigate("/analyst"))}
+        className={cn("text-brand inline-flex cursor-pointer items-center justify-center gap-1 self-center text-[12.5px] font-medium hover:underline", onPage && "@5xl/main:hidden")}
+      >
+        See all {PROMPTS.length} prompts <ArrowRightIcon className="size-3.5" />
+      </button>
     </div>
   );
 }
 
 function HistorySkeleton() {
   return (
-    <div role="status" className="flex flex-col gap-5 py-6">
+    <div role="status" className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-6">
       <span className="sr-only">Loading the conversation</span>
       <Skeleton className="ml-auto h-9 w-3/5 rounded-2xl" />
       <Skeleton className="h-8 w-2/5" />
@@ -170,6 +130,38 @@ function Thinking() {
   );
 }
 
+/** Next questions under the latest finished answer, from the tools it used. */
+function FollowUps() {
+  const aui = useAui();
+  const show = useAuiState((s) => s.message.isLast && !s.thread.isRunning);
+  const content = useAuiState((s) => s.message.content);
+  const messages = useAuiState((s) => s.thread.messages);
+  const suggestions = useMemo(() => {
+    if (!show) return [];
+    const calls = content.flatMap((p) => (p.type === "tool-call" ? [{ toolName: p.toolName, args: p.args }] : []));
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const asked = lastUser?.content.map((p) => (p.type === "text" ? p.text : "")).join(" ") ?? "";
+    return followUps(calls, asked);
+  }, [show, content, messages]);
+  if (!suggestions.length) return null;
+  return (
+    <div className="animate-fade-in-up flex flex-col gap-1.5 pt-1" aria-label="Suggested follow-ups">
+      <p className="text-muted-foreground text-[11px] font-semibold tracking-[0.06em] uppercase">Ask next</p>
+      {suggestions.map((q) => (
+        <button
+          key={q}
+          type="button"
+          onClick={() => aui.thread().append(q)}
+          className="hover:border-primary/50 hover:bg-primary-soft group flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-1.5 text-start text-[12.5px] transition-colors"
+        >
+          <CornerDownRightIcon className="text-brand mt-0.5 size-3.5 shrink-0" />
+          {q}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function AssistantMessage() {
   return (
     <MessagePrimitive.Root className="animate-fade-in-up flex flex-col gap-3 text-[13.5px] break-words">
@@ -189,12 +181,40 @@ function AssistantMessage() {
           The answer stopped with an error. Try again in a moment.
         </p>
       </MessagePrimitive.Error>
+      <FollowUps />
     </MessagePrimitive.Root>
   );
 }
 
+/** Focus requests already served, so remounting the thread (e.g. moving to the Ask AI page) doesn't steal focus. */
+let servedFocus = 0;
+
 function Composer() {
   const running = useAuiState((s) => s.thread.isRunning);
+  const { focusTick, view } = useChat();
+  const input = useRef<HTMLTextAreaElement>(null);
+  const seeing = contextSummary(view);
+  useEffect(() => {
+    if (focusTick <= servedFocus) return;
+    servedFocus = focusTick;
+    input.current?.focus();
+  }, [focusTick]);
+  return (
+    <>
+      {seeing && (
+        <p className="text-muted-foreground flex items-center gap-1.5 px-1 text-[11px]" title="The analyst gets this page and selection as context, so you can ask about 'this'.">
+          <EyeIcon className="size-3 shrink-0" />
+          <span className="truncate">
+            Sees: <span className="text-foreground font-medium">{seeing}</span>
+          </span>
+        </p>
+      )}
+      <ComposerShell running={running} input={input} />
+    </>
+  );
+}
+
+function ComposerShell({ running, input }: { running: boolean; input: RefObject<HTMLTextAreaElement | null> }) {
   return (
     <ComposerPrimitive.Root
       className={cn(
@@ -203,11 +223,12 @@ function Composer() {
       )}
     >
       <ComposerPrimitive.Input
+        ref={input}
         rows={1}
         disabled={running}
-        placeholder={running ? "The analyst is answering…" : "Ask about forecasts, models or staffing"}
+        placeholder={running ? "The analyst is answering…" : "Ask the Floor Analyst…"}
         aria-label="Your question"
-        className="placeholder:text-muted-foreground max-h-36 min-h-9 flex-1 resize-none bg-transparent px-2.5 py-2 text-[13.5px] outline-none disabled:cursor-not-allowed"
+        className="placeholder:text-muted-foreground max-h-36 min-h-9 flex-1 resize-none bg-transparent px-2.5 py-2 text-base outline-none disabled:cursor-not-allowed md:text-[13.5px]"
       />
       <AuiIf condition={(s) => !s.thread.isRunning}>
         <ComposerPrimitive.Send
@@ -231,7 +252,7 @@ function Composer() {
 
 export function Thread() {
   return (
-    <ThreadPrimitive.Root className="flex h-full min-h-0 flex-col">
+    <ThreadPrimitive.Root className="flex h-full min-h-0 flex-1 flex-col">
       <ThreadPrimitive.Viewport className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
         <AuiIf condition={isNewChat}>
           <Welcome />
@@ -239,12 +260,12 @@ export function Thread() {
         <AuiIf condition={isHistoryLoading}>
           <HistorySkeleton />
         </AuiIf>
-        <div className="flex flex-col gap-6 py-4 empty:hidden">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-4 empty:hidden">
           <ThreadPrimitive.Messages>
             {({ message }) => (message.role === "user" ? <UserMessage /> : <AssistantMessage />)}
           </ThreadPrimitive.Messages>
         </div>
-        <ThreadPrimitive.ViewportFooter className="bg-card sticky bottom-0 mt-auto flex flex-col gap-2 pt-2 pb-3">
+        <ThreadPrimitive.ViewportFooter className="bg-card sticky bottom-0 mx-auto mt-auto flex w-full max-w-3xl flex-col gap-2 pt-2 pb-3">
           <ThreadPrimitive.ScrollToBottom
             aria-label="Scroll to the latest"
             className="bg-card text-muted-foreground hover:text-foreground absolute -top-10 left-1/2 grid size-8 -translate-x-1/2 cursor-pointer place-items-center rounded-full border shadow-pop disabled:invisible"

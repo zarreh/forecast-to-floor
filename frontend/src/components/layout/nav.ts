@@ -1,4 +1,4 @@
-import { BrainCircuitIcon, DatabaseIcon, LayoutDashboardIcon, type LucideIcon, TrendingUpIcon, UsersIcon } from "lucide-react";
+import { BrainCircuitIcon, DatabaseIcon, LayoutDashboardIcon, type LucideIcon, SparklesIcon, TrendingUpIcon, UsersIcon } from "lucide-react";
 
 import type { Route } from "@/lib/router";
 
@@ -54,3 +54,13 @@ export const NAV: readonly NavItem[] = [
     icon: DatabaseIcon,
   },
 ];
+
+/** The Floor Analyst's own page; shown apart from the dashboard pages so it stands out. */
+export const ASK_AI: NavItem = {
+  to: "/analyst",
+  label: "Ask AI",
+  eyebrow: "Ask AI",
+  title: "Floor Analyst",
+  description: "An AI agent that answers from the project database with tool calls.",
+  icon: SparklesIcon,
+};

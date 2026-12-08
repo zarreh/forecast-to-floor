@@ -1,6 +1,6 @@
 ---
 title: "Dashboard"
-description: "A tour of the React dashboard: overview, forecast, model lab, staffing and data, with the analyst panel."
+description: "A tour of the React dashboard: the Floor Analyst and its prompt gallery, overview, forecast, model lab, staffing and data, on desktop and phone."
 ---
 
 # Dashboard
@@ -18,12 +18,52 @@ runtime. `npm run check` runs the type-check, lint and Vitest unit tests.
 flowchart TB
     subgraph SPA["React app"]
         direction LR
-        OV[Overview] ~~~ FC[Forecast] ~~~ ML[Model Lab] ~~~ ST[Staffing] ~~~ DT[Data] ~~~ CH["Analyst<br/>panel"]
+        AI["Ask AI<br/>page + panel"] ~~~ OV[Overview] ~~~ FC[Forecast] ~~~ ML[Model Lab] ~~~ ST[Staffing] ~~~ DT[Data]
     end
     SPA -- "GET /api/..." --> API[FastAPI]
     SPA -- "POST /api/agent (SSE)<br/>POST /api/staffing/what-if" --> API
     API --> PG[("Postgres")]
 ```
+
+## The Floor Analyst { #analyst }
+
+The [AI analyst](../agent/index.md) is the dashboard's front door rather than a hidden side panel.
+One conversation runs app-wide and shows up wherever the analyst is open, so it carries over when
+you move between the panel and the full page.
+
+| Way in | Where |
+| --- | --- |
+| **Ask AI page** (`/analyst`) | First item in the sidebar and the centre tab on phones: the full-height conversation, the prompt gallery and what the agent can reach |
+| **Overview hero** | A question box and four starter prompts at the top of the landing page |
+| **Header button and shortcut** | *Ask AI* opens the side panel; <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>, or <kbd>/</kbd> outside a text field, opens it and focuses the input |
+| **"Ask AI" on cards** | Charts and tables send a question built from what they show: the selected warehouse, setups, backtest origin, plan or the current what-if sliders |
+| **Follow-ups** | Under the latest answer, two or three next questions chosen from the tools it used |
+
+**Prompt gallery.** 16 ready-made questions in four areas. The eight with a blue *Not on the
+dashboard* badge answer things no page shows: the backtest staffing studies on actual demand, the
+synthetic staffing assumptions, solver and training run times, experiment counts per round, the
+busiest days on record, weekday patterns and blackout days. Most of these go through the guarded
+read-only SQL tool. Every prompt was run against the agent on the local `qwen3:8b` model and its
+figures checked against SQL; the ones that failed twice were dropped, and four of the beyond-dashboard
+questions are in the [evaluation suite](../agent/examples.md#question-bank).
+
+**Page context.** The chat shows what the analyst can see (for example *Sees: Forecast ·
+Munich_1*). The current page and selection go with each question, so *"What does the forecast look
+like here?"* or *"Why is this warehouse so small?"* resolve without naming the warehouse. How the
+server limits that context is described under [AI analyst](../agent/index.md#design).
+
+**Panels.** The analyst panel is docked on wide screens and slides over the page on tablets (click
+outside or press <kbd>Esc</kbd> to close). Drag its left edge to resize it, between 340 px and
+half the window (arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> work on the focused edge;
+double-click resets it), or expand it to the full Ask AI page. The width is remembered. The
+sidebar collapses to an icon rail. Page grids follow the space actually left beside the panel
+(CSS container queries), not the window width, so a wide panel never squeezes the KPIs.
+
+**Phones.** A bottom tab bar holds Overview, Forecast, a raised **Ask AI** button, Staffing and
+*More* (Model Lab, Data, theme, documentation, GitHub). On a phone every question opens the
+full-screen Ask AI page, so the browser's back button returns to where you were. Inputs use 16 px
+text (no zoom on focus), controls are at least 40 px tall, the layout respects the notch and home
+bar, and wide tables keep their first column pinned while the rest scrolls.
 
 ## Overview { #overview }
 
@@ -98,18 +138,6 @@ terms; the example shows +10% demand at Prague_1 (+€130.5k, +36 workers). See
 <figcaption markdown>
 **Data.** The seven warehouses with country, history and recent volume, and weekly orders by
 warehouse.
-</figcaption>
-</figure>
-
-## Ask the analyst { #analyst }
-
-<figure class="screen" markdown>
-![Analyst welcome](../assets/screens/chat-welcome-light.png#only-light){ loading=lazy }
-![Analyst welcome](../assets/screens/chat-welcome-dark.png#only-dark){ loading=lazy }
-<figcaption markdown>
-**Floor Analyst.** A side panel on every page with suggested questions. Answers stream over
-AG-UI, tool calls appear as steps, and tool results render as charts and tables
-([Evaluation & examples](../agent/examples.md)).
 </figcaption>
 </figure>
 

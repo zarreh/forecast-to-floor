@@ -1,22 +1,30 @@
 import {
   ArrowRightIcon,
+  ArrowUpIcon,
   BrainCircuitIcon,
   CalculatorIcon,
   CheckCircle2Icon,
+  DatabaseIcon,
   GaugeIcon,
   MessageSquareTextIcon,
   SparklesIcon,
+  TelescopeIcon,
+  TerminalSquareIcon,
   TrendingUpIcon,
   TrophyIcon,
   UsersIcon,
   WalletIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { BarsChart } from "@/components/charts/BarsChart";
-import { useChat } from "@/components/chat/runtime";
-import { SUGGESTED_QUESTIONS } from "@/components/chat/Thread";
+import { AskButton } from "@/components/chat/AskButton";
+import { promptText } from "@/components/chat/followUps";
+import { type Prompt, promptById } from "@/components/chat/prompts";
+import { useAnalystView, useChat } from "@/components/chat/runtime";
+import { SHORTCUT } from "@/components/layout/Header";
 import { PageContainer } from "@/components/page";
+import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/controls";
 import { Kpi } from "@/components/ui/kpi";
@@ -50,8 +58,8 @@ const STEPS: { n: number; title: string; body: string; icon: typeof TrendingUpIc
     title: "Explain",
     body: "The Floor Analyst, a LangGraph agent, answers questions with tool calls on the same database.",
     icon: MessageSquareTextIcon,
-    to: "/models",
-    cta: "Explore the models",
+    to: "/analyst",
+    cta: "Ask the analyst",
   },
 ];
 
@@ -62,6 +70,97 @@ const METHOD = [
   "No leakage: train-only columns enter only as values known at the forecast origin, never as future covariates.",
   "Metrics: WMAPE (lower is better) and bias (+ over-forecast, − under-forecast); MAPE for Kaggle parity.",
 ];
+
+/** Starter questions in the hero: two the dashboard answers, two it doesn't. */
+const HERO_PROMPTS = ["s_whatif", "d_busiest", "f_munich", "s_assumptions"].map(promptById).filter((p): p is Prompt => !!p);
+
+const REACH = [
+  { Icon: DatabaseIcon, text: "Orders, holidays, weather and shutdowns" },
+  { Icon: BrainCircuitIcon, text: "Every backtest, breakdown and feature" },
+  { Icon: UsersIcon, text: "Staffing plans and live MILP what-ifs" },
+  { Icon: TerminalSquareIcon, text: "Guarded read-only SQL for the rest" },
+];
+
+/** The analyst, up front: a question box, starter prompts and what it can reach. */
+function AnalystHero() {
+  const { ask } = useChat();
+  const [question, setQuestion] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const q = question.trim();
+    if (!q) return;
+    ask(q);
+    setQuestion("");
+  };
+  return (
+    <section aria-labelledby="hero-title" className="border-primary/25 from-primary-soft to-card shadow-card rounded-2xl border bg-linear-to-br from-30% p-4 md:p-6">
+      <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="min-w-0 space-y-3.5">
+          <div className="flex items-center gap-3">
+            <span className="bg-primary text-primary-foreground grid size-10 shrink-0 place-items-center rounded-xl shadow-card">
+              <SparklesIcon className="size-5" />
+            </span>
+            <div>
+              <p className="text-brand text-[11px] font-bold tracking-[0.12em] uppercase">AI analyst</p>
+              <h2 id="hero-title" className="text-[19px] leading-tight font-semibold tracking-tight">
+                Ask the Floor Analyst
+              </h2>
+            </div>
+          </div>
+          <p className="text-muted-foreground max-w-2xl text-[13.5px] leading-relaxed">
+            Ask about the orders, the models or the staffing plans in plain language. An AI agent answers with tool calls
+            on this project&apos;s database, draws the result as a chart or table, and can re-solve the staffing plan live,
+            including for questions this dashboard doesn&apos;t show.
+          </p>
+          <form onSubmit={submit} className="bg-card focus-within:border-primary/50 focus-within:ring-primary/15 flex items-center gap-2 rounded-xl border p-1.5 shadow-card transition-shadow focus-within:ring-4">
+            <input
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              maxLength={1000}
+              aria-label="Ask the Floor Analyst"
+              placeholder="e.g. What were the 10 busiest days on record?"
+              className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-2.5 py-2 text-base outline-none md:text-[14px]"
+            />
+            <Button type="submit" disabled={!question.trim()} aria-label="Ask">
+              <ArrowUpIcon /> <span className="hidden sm:inline">Ask</span>
+            </Button>
+          </form>
+          <div className="flex flex-wrap gap-2">
+            {HERO_PROMPTS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => ask(p.text)}
+                title={p.beyond ? "Not on the dashboard: the analyst works it out from the database" : undefined}
+                className="bg-card hover:border-primary/50 hover:text-brand inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-[12.5px] transition-colors"
+              >
+                {p.beyond && <TelescopeIcon className="text-info size-3.5 shrink-0" />}
+                {p.text}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="hidden flex-col justify-center gap-3 border-s ps-6 @4xl/main:flex">
+          <p className="text-[12px] font-semibold">What it can reach</p>
+          <ul className="space-y-2.5">
+            {REACH.map(({ Icon, text }) => (
+              <li key={text} className="text-muted-foreground flex items-start gap-2 text-[12.5px] leading-snug">
+                <Icon className="text-brand mt-0.5 size-3.5 shrink-0" />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <Link to="/analyst" className="text-brand inline-flex items-center gap-1 text-[12.5px] font-medium hover:underline">
+            All prompts on the Ask AI page <ArrowRightIcon className="size-3.5" />
+          </Link>
+          <p className="text-muted-foreground text-[11.5px]">
+            Shortcut: <kbd className="bg-card rounded border px-1.5 py-px font-sans text-[11px] font-semibold">{SHORTCUT}</kbd>
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function planTotals(evals: readonly PlanEvaluation[], demandSet: string) {
   const pick = (kind: string) => evals.find((e) => e.kind === kind && e.demand_set === demandSet && e.warehouse === "ALL");
@@ -82,7 +181,7 @@ function Kpis({ data, loading }: { data: Overview | undefined; loading: boolean 
   const confirmWmape = run?.confirm_wmape ?? bestConfirm?.wmape_mean;
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
+    <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-3 @7xl/main:grid-cols-6">
       <Kpi
         icon={TrophyIcon}
         label="Final model"
@@ -146,16 +245,19 @@ function FamilyChart({ data, loading }: { data: Overview | undefined; loading: b
         title="Best of each model family"
         description="Mean WMAPE over backtest origins (whiskers ± 1 std across origins). Lower is better."
         actions={
-          <Segmented<Split>
-            label="Backtest split"
-            size="sm"
-            value={split}
-            onChange={setSplit}
-            options={[
-              { value: "tuning", label: "Tuning (7)" },
-              { value: "confirm", label: "Confirm (3)" },
-            ]}
-          />
+          <>
+            <Segmented<Split>
+              label="Backtest split"
+              size="sm"
+              value={split}
+              onChange={setSplit}
+              options={[
+                { value: "tuning", label: "Tuning (7)" },
+                { value: "confirm", label: "Confirm (3)" },
+              ]}
+            />
+            <AskButton prompt={promptText("m_winner") ?? ""} />
+          </>
         }
       />
       <CardBody>
@@ -184,7 +286,7 @@ function FamilyChart({ data, loading }: { data: Overview | undefined; loading: b
               axisFormatter={pctAxis}
               categoryWidth={84}
             />
-            <div className="text-muted-foreground mt-3 grid grid-cols-1 gap-x-6 gap-y-1 text-[12px] sm:grid-cols-2">
+            <div className="text-muted-foreground mt-3 grid grid-cols-1 gap-x-6 gap-y-1 text-[12px] @xl/main:grid-cols-2">
               {rows.map((r) => (
                 <div key={r.setup} className="flex items-center gap-2 truncate">
                   <span className="size-2 shrink-0 rounded-full" style={{ background: familyColor(r.model_type) }} />
@@ -205,7 +307,7 @@ function FamilyChart({ data, loading }: { data: Overview | undefined; loading: b
 
 export function OverviewPage() {
   const { data, error, loading } = useOverview();
-  const { ask } = useChat();
+  useAnalystView("Overview");
   const plan = data?.plans.find((p) => p.kind === "stochastic") ?? data?.plans[0];
   const costNote = plan ? eur(plan.expected_cost, { compact: true }) : null;
 
@@ -220,7 +322,9 @@ export function OverviewPage() {
         </>
       }
     >
-      <section aria-label="Forecast, optimize, explain" className="grid gap-3 md:grid-cols-3">
+      <AnalystHero />
+
+      <section aria-label="Forecast, optimize, explain" className="grid gap-3 @2xl/main:grid-cols-3">
         {STEPS.map((s) => (
           <Link
             key={s.n}
@@ -244,11 +348,11 @@ export function OverviewPage() {
 
       {error ? <ErrorState error={error} /> : <Kpis data={data} loading={loading} />}
 
-      <div className="grid gap-6 xl:grid-cols-5">
-        <div className="xl:col-span-3">
+      <div className="grid gap-6 @5xl/main:grid-cols-5">
+        <div className="@5xl/main:col-span-3">
           <FamilyChart data={data} loading={loading} />
         </div>
-        <div className="flex flex-col gap-6 xl:col-span-2">
+        <div className="flex flex-col gap-6 @5xl/main:col-span-2">
           <Card>
             <CardHeader title="Methodology" description="How the model was chosen without peeking at the test period." />
             <CardBody>
@@ -260,25 +364,6 @@ export function OverviewPage() {
                   </li>
                 ))}
               </ul>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardHeader
-              icon={<SparklesIcon />}
-              title="Ask the Floor Analyst"
-              description="Opens the chat panel and sends the question."
-            />
-            <CardBody className="flex flex-wrap gap-2">
-              {SUGGESTED_QUESTIONS.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => ask(q)}
-                  className="bg-subtle hover:border-primary/50 hover:text-brand cursor-pointer rounded-full border px-3 py-1.5 text-left text-[12.5px] transition-colors"
-                >
-                  {q}
-                </button>
-              ))}
             </CardBody>
           </Card>
         </div>

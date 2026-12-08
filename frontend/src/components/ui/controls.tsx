@@ -43,7 +43,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               "inline-flex cursor-pointer items-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors",
-              size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-[13px]",
+              size === "sm" ? "h-9 px-2.5 text-xs md:h-7" : "h-10 px-3 text-[13px] md:h-8",
               active ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -75,14 +75,14 @@ export function Select<T extends string>({
   const id = useId();
   const groups = [...new Set(options.map((o) => o.group ?? ""))];
   return (
-    <label htmlFor={id} className={cn("inline-flex items-center gap-2 text-[13px]", className)}>
+    <label htmlFor={id} className={cn("inline-flex max-w-full min-w-0 items-center gap-2 text-[13px]", className)}>
       <span className={cn("text-muted-foreground whitespace-nowrap", hideLabel && "sr-only")}>{label}</span>
       <span className="relative inline-flex min-w-0">
         <select
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value as T)}
-          className="bg-card border-input hover:border-border-strong h-8 max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-md border py-0 ps-2.5 pe-8 text-[13px] font-medium shadow-card"
+          className="bg-card border-input hover:border-border-strong h-10 max-w-full md:h-8 min-w-0 cursor-pointer appearance-none truncate rounded-md border py-0 ps-2.5 pe-8 text-base font-medium md:text-[13px] shadow-card"
         >
           {groups.length > 1
             ? groups.map((g) => (
@@ -157,7 +157,7 @@ export function MultiSelect({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((o) => !o)}
-        className="bg-card hover:border-border-strong inline-flex h-8 max-w-72 min-w-0 cursor-pointer items-center gap-2 rounded-md border ps-2.5 pe-2 font-medium shadow-card"
+        className="bg-card hover:border-border-strong inline-flex h-10 max-w-72 md:h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md border ps-2.5 pe-2 font-medium shadow-card"
       >
         <span className="min-w-0 truncate">
           {summary ? summary(values) : values.length === 0 ? "None" : `${values.length} selected`}
@@ -237,7 +237,7 @@ export function Chips({
               onChange(on ? values.filter((v) => v !== o.value) : [...values, o.value]);
             }}
             className={cn(
-              "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors",
+              "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors md:h-7",
               on
                 ? "border-primary/40 bg-primary-soft text-brand"
                 : "bg-card text-muted-foreground hover:text-foreground hover:border-border-strong",
