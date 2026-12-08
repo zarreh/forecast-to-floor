@@ -1,12 +1,14 @@
 """Typed, read-only tools for the AI analyst.
 
 Each tool returns compact JSON. The UI renders the same payload as a chart or table (keyed by
-tool name), so numbers shown to the user always come from a tool call, not from the model.
+tool name), so numbers shown to the user always come from a tool call, not from the model. Table
+results carry a chart spec (see :mod:`forecast_to_floor.agent.charts`).
 """
 
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from typing import Any, Literal
 
 import pandas as pd
@@ -14,7 +16,8 @@ from langchain_core.tools import BaseTool, tool
 from sqlalchemy import Engine
 
 from forecast_to_floor import repository as repo
-from forecast_to_floor.agent.sql_guard import SQLRejectedError, describe_schema, run_query
+from forecast_to_floor.agent.charts import Chart, Requested, fit
+from forecast_to_floor.agent.sql_guard import MAX_ROWS, SQLRejectedError, describe_schema, run_query
 
 MAX_ROWS_TO_MODEL = 120
 
@@ -26,6 +29,10 @@ def _records(df: pd.DataFrame, limit: int = MAX_ROWS_TO_MODEL) -> list[dict[str,
             out[col] = out[col].dt.strftime("%Y-%m-%d")
         elif pd.api.types.is_float_dtype(out[col]):
             out[col] = out[col].round(4)
+        elif out[col].dtype == object and out[col].map(lambda v: isinstance(v, Decimal)).any():
+            # Postgres `numeric` (e.g. from round(x::numeric, 1)) arrives as Decimal, which
+            # would otherwise serialise as a string.
+            out[col] = pd.to_numeric(out[col], errors="coerce").astype(float).round(4)
     records: list[dict[str, Any]] = json.loads(out.to_json(orient="records", date_format="iso"))
     # Plain `date` values (from SQL) serialise as midnight timestamps, with or without a "Z".
     for r in records:
@@ -35,14 +42,16 @@ def _records(df: pd.DataFrame, limit: int = MAX_ROWS_TO_MODEL) -> list[dict[str,
     return records
 
 
-def _payload(kind: str, df: pd.DataFrame | None = None, **extra: Any) -> str:
+def _payload(
+    kind: str, df: pd.DataFrame | None = None, *, limit: int = MAX_ROWS_TO_MODEL, **extra: Any
+) -> str:
     # Summary fields first and rows last, so a truncated context keeps what matters.
     body: dict[str, Any] = {"kind": kind, **extra}
     if df is not None:
         body["n_rows"] = len(df)
-        if len(df) > MAX_ROWS_TO_MODEL:
+        if len(df) > limit:
             body["truncated"] = True
-        body["rows"] = _records(df)
+        body["rows"] = _records(df, limit)
     return json.dumps(body, default=str)
 
 
@@ -102,7 +111,8 @@ def build_tools(engine: Engine) -> list[BaseTool]:
     def list_warehouses() -> str:
         """List the 7 warehouses with country, history span and average daily orders (last 90
         days). Use this first when the user names a city or asks 'which warehouses'."""
-        return _payload("table", repo.warehouses(engine))
+        chart = Chart(type="bar", x="warehouse", y=["avg_orders_last_90d"])
+        return _payload("table", repo.warehouses(engine), chart=chart)
 
     @tool
     def get_actual_orders(warehouse: str, start: str | None = None, end: str | None = None) -> str:
@@ -142,7 +152,9 @@ def build_tools(engine: Engine) -> list[BaseTool]:
                 .reset_index()
                 .rename(columns={"yhat": "total_orders", "p10": "p10_total", "p90": "p90_total"})
             )
-            return _payload("table", totals, **meta, note="Sums of daily values over the period")
+            chart = Chart(type="bar", x="warehouse", y=["total_orders"])
+            note = "Sums of daily values over the period"
+            return _payload("table", totals, **meta, note=note, chart=chart)
         period_totals = {
             "total_orders": round(float(df["yhat"].sum())),
             "total_p10": round(float(df["p10"].sum())),
@@ -178,7 +190,8 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         df = repo.leaderboard(
             engine, split, round_name, min(limit, 50), model_type, best_per_model_type
         )
-        return _payload("table", df, metric="wmape_mean")
+        chart = Chart(type="bar", x="setup", y=["wmape_mean"])
+        return _payload("table", df, metric="wmape_mean", chart=chart)
 
     @tool
     def compare_models(
@@ -249,7 +262,14 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         df = df[df["warehouse"] == warehouse].copy()
         df.insert(list(df.columns).index("pattern") + 1, "days_off", df["pattern"].map(days_off))
         totals = {str(k): int(v) for k, v in df.groupby("shift")["workers"].sum().items()}
-        return _payload("table", df, shift_totals=totals, total_workers=int(df["workers"].sum()))
+        chart = Chart(type="heatmap", x="shift", y=["workers"], series="days_off")
+        return _payload(
+            "table",
+            df,
+            shift_totals=totals,
+            total_workers=int(df["workers"].sum()),
+            chart=chart,
+        )
 
     @tool
     def run_staffing_what_if(
@@ -292,16 +312,35 @@ def build_tools(engine: Engine) -> list[BaseTool]:
         return json.dumps({"kind": "schema", "tables": describe_schema(engine)}, default=str)
 
     @tool
-    def run_sql(query: str) -> str:
+    def run_sql(
+        query: str,
+        title: str = "",
+        chart: Requested = "auto",
+        x: str = "",
+        y: list[str] | None = None,
+        series: str = "",
+    ) -> str:
         """Run ONE read-only PostgreSQL SELECT over schema-qualified tables in core, forecast or
-        optim (max 200 rows). Use only when no other tool answers the question."""
+        optim (max 200 rows), for questions no other tool answers. The dashboard draws the
+        result as a chart under your answer: by default one picked from its shape (a line over
+        a date column, bars per label, grouped bars or a heatmap for two labels, small multiples
+        for one line per warehouse, a scatter for two numeric columns, tiles for one row).
+        Always give a short title. To choose the chart, set chart to line, bar, diverging
+        (around 0, for bias), heatmap, multiples, scatter, tiles, or table for none, with x,
+        y (numeric columns to plot) and series (the column whose values each get their own
+        line, bar group or heatmap row). A chart that doesn't fit the rows falls back to the
+        automatic one, and chart_note says why."""
         try:
             df = run_query(engine, query)
         except SQLRejectedError as exc:
             return _payload("error", message=f"Query rejected: {exc}")
         except Exception as exc:  # database errors go back to the model to fix its SQL
             return _payload("error", message=f"Query failed: {str(exc).splitlines()[0][:300]}")
-        return _payload("table", df, sql=query)
+        spec, note = fit(chart, _records(df, MAX_ROWS), x, y, series)
+        extra: dict[str, Any] = {"title": title.strip()[:120]} if title.strip() else {}
+        if note:
+            extra["chart_note"] = note
+        return _payload("table", df, limit=MAX_ROWS, **extra, chart=spec, sql=query)
 
     return [
         list_warehouses,

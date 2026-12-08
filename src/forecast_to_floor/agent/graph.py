@@ -39,7 +39,8 @@ Frankfurt), comparing forecasting models and backtests, and planning warehouse s
 
 Its models are LightGBM, XGBoost, ARIMA, Prophet, TFT and ensembles; experiments have labels such
 as "r5_young:xgb_young_feats_s1" or "r1_families:tft". Its data covers orders, holidays, weather,
-shutdowns, backtests, features and staffing assumptions, in a database the assistant can query.
+shutdowns, backtests, features and staffing assumptions, in a database the assistant can query
+and chart.
 
 Reply with exactly IN if the user's latest message is about that project (including greetings,
 follow-ups, "explain this metric", short questions about "this" or "here" (the user is looking at

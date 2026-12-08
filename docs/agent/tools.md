@@ -7,7 +7,8 @@ description: "The 12 typed tools of the Floor Analyst and the controls that keep
 
 ## Tools { #tools }
 
-All tools are read-only and return compact JSON (at most 120 rows to the model).
+All tools are read-only and return compact JSON (at most 120 rows to the model; 200 for
+`run_sql`).
 
 | Tool | What it does |
 | --- | --- |
@@ -22,7 +23,33 @@ All tools are read-only and return compact JSON (at most 120 rows to the model).
 | `get_roster` | Permanent workers per weekly pattern and shift for one plan and warehouse, with each pattern's days off spelled out and totals per shift |
 | `run_staffing_what_if` | Bounded re-planning ([bounds](../optim/what-if.md#bounds)) |
 | `describe_tables` | Tables and columns available to `run_sql` |
-| `run_sql` | One guarded, read-only `SELECT` for what no other tool answers (weekday patterns, yearly totals, weather and shutdown effects, run times, staffing assumptions) |
+| `run_sql` | One guarded, read-only `SELECT` for what no other tool answers (weekday patterns, yearly totals, weather and shutdown effects, run times, staffing assumptions), drawn as a [chart](#charts). Optional `title`, `chart`, `x`, `y` and `series` choose the chart |
+
+## Charts { #charts }
+
+Table results carry a chart spec, `{type, x, y, series}`, that the dashboard draws above the
+rows, so answers are visual first. The typed tools set theirs (warehouses
+and forecast totals as bars, the leaderboard as WMAPE bars, a roster as a heatmap of days off ×
+shift). For `run_sql`, `forecast_to_floor.agent.charts` picks one from the shape of the rows:
+
+| Rows | Chart |
+| --- | --- |
+| One row | Tiles: the row's values as headline numbers |
+| Only numeric columns | Scatter of the second against the first |
+| A label column, one row each | Bars, or diverging bars around 0 when the measure is a bias |
+| Two labels, one row per pair | Grouped bars when one label has at most 4 values, else a heatmap |
+| A date column, one row each | A line |
+| Dates repeated per label | Up to 4 lines, then small multiples (up to 12), then a heatmap |
+| Anything else | No chart: the table |
+
+Numeric calendar columns (`year`, `month`, `dow`, `horizon`, …) and `*_id` columns count as labels,
+not measures. The model can ask for a chart (`line`, `bar`, `diverging`, `heatmap`, `multiples`,
+`scatter`, `tiles`, or `table` for none). The request is drawn only if it fits the rows: the
+columns exist, the plotted columns are numeric, each x (and series) value is one row, and the
+series count fits the chart. Otherwise the picked chart is drawn and a `chart_note` tells the
+model why, listing the real columns, so a wrong column name never fails the call. The arguments
+are flat (`chart`, `x`, `y`, `series`) rather than a nested object, which small local models fill
+more reliably.
 
 ## Guardrails { #guardrails }
 
