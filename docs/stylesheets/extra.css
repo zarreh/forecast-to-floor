@@ -425,6 +425,21 @@ body {
   margin: 0;
   cursor: zoom-in;
 }
+/* Phone screenshots side by side, framed like a device. */
+.md-typeset figure.screen.phones {
+  padding-top: 0.4rem;
+  text-align: center;
+  background: var(--f2f-subtle);
+}
+.md-typeset figure.screen.phones img {
+  display: inline-block;
+  width: calc(50% - 1.5rem);
+  max-width: 300px;
+  margin: 0.8rem 0.4rem;
+  border: 1px solid var(--f2f-line);
+  border-radius: 1.4rem;
+  vertical-align: top;
+}
 /* Material hides the other scheme's image with a lower-specificity rule; repeat it here. */
 [data-md-color-scheme="default"] .md-typeset figure img[src$="#only-dark"],
 [data-md-color-scheme="slate"] .md-typeset figure img[src$="#only-light"] {

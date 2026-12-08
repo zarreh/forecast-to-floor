@@ -39,6 +39,17 @@ you move between the panel and the full page.
 | **"Ask AI" on cards** | Charts and tables send a question built from what they show: the selected warehouse, setups, backtest origin, plan or the current what-if sliders |
 | **Follow-ups** | Under the latest answer, two or three next questions chosen from the tools it used |
 
+<figure class="screen" markdown>
+![Ask AI page](../assets/screens/analyst-light.png#only-light){ loading=lazy }
+![Ask AI page](../assets/screens/analyst-dark.png#only-dark){ loading=lazy }
+<figcaption markdown>
+**Ask AI page.** A question no dashboard page answers, *"What were the 10 busiest days on
+record?"*, answered with one guarded SQL query: the result is drawn as a table, the answer quotes
+it, and *Ask next* offers a follow-up. The gallery on the right filters by area and by *Not on the
+dashboard*.
+</figcaption>
+</figure>
+
 **Prompt gallery.** 16 ready-made questions in four areas. The eight with a blue *Not on the
 dashboard* badge answer things no page shows: the backtest staffing studies on actual demand, the
 synthetic staffing assumptions, solver and training run times, experiment counts per round, the
@@ -65,15 +76,27 @@ full-screen Ask AI page, so the browser's back button returns to where you were.
 text (no zoom on focus), controls are at least 40 px tall, the layout respects the notch and home
 bar, and wide tables keep their first column pinned while the rest scrolls.
 
+<figure class="screen phones" markdown>
+![Overview on a phone](../assets/screens/mobile-overview-light.png#only-light){ loading=lazy }
+![Overview on a phone](../assets/screens/mobile-overview-dark.png#only-dark){ loading=lazy }
+![Ask AI on a phone](../assets/screens/mobile-analyst-light.png#only-light){ loading=lazy }
+![Ask AI on a phone](../assets/screens/mobile-analyst-dark.png#only-dark){ loading=lazy }
+<figcaption markdown>
+**On a phone.** Left: the Overview opens with the analyst. Right: an answer on the Ask AI page,
+with the tool's table, the answer and follow-ups, above the tab bar.
+</figcaption>
+</figure>
+
 ## Overview { #overview }
 
 <figure class="screen" markdown>
 ![Overview page](../assets/screens/overview-light.png#only-light){ loading=lazy }
 ![Overview page](../assets/screens/overview-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
-**Overview.** The three steps of the project, headline KPIs (final model, 4.64% confirm WMAPE,
-pending Kaggle score, −€21.3k out-of-sample saving, 1,506 headcount), the best model of each
-family with its spread, and the methodology in short.
+**Overview.** The analyst hero (a question box, starter prompts and what it can reach), the three
+steps of the project, headline KPIs (final model, 4.64% confirm WMAPE, pending Kaggle score,
+−€21.3k out-of-sample saving, 1,506 headcount), the best model of each family with its spread,
+and the methodology in short.
 </figcaption>
 </figure>
 

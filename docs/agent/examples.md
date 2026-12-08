@@ -147,7 +147,9 @@ the commentary below each transcript uses current values.
 ![Floor Analyst answering in the dashboard](../assets/screens/chat-answer-dark.png#only-dark){ loading=lazy }
 <figcaption markdown>
 **Screenshot.** The analyst panel next to the overview page: the forecast tool result is drawn as
-a chart with its 80% band, and the answer quotes the tool's totals (288,598 orders for Munich_1).
+a chart with its 80% band, the answer quotes the tool's totals (288,925 orders for Munich_1), and
+*Ask next* suggests a staffing what-if and a weekday query for the same warehouse. The chip above
+the input shows the page context the analyst received.
 </figcaption>
 </figure>
 
